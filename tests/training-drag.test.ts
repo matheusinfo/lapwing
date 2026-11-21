@@ -181,3 +181,37 @@ describe('training week drag and drop', () => {
     expect((store.workouts[1] as PlannedWorkout).linkedActivityId).toBeUndefined();
   });
 });
+
+describe('training week: mark as done', () => {
+  const toggle = (id: string) => chip(id).querySelector<HTMLButtonElement>('[data-action="toggle-done"]');
+
+  it('marks a missed workout as done with one tap and undoes it', async () => {
+    // Rest days have no toggle.
+    expect(root.querySelector('.trn-kind-rest [data-action="toggle-done"]')).toBeNull();
+    expect(chip('easy-tue').classList.contains('trn-st-missed')).toBe(true);
+    expect(toggle('easy-tue')!.getAttribute('aria-pressed')).toBe('false');
+
+    toggle('easy-tue')!.click();
+    await flush();
+    expect((store.workouts[1] as PlannedWorkout).status).toBe('done');
+    expect(chip('easy-tue').classList.contains('trn-st-done')).toBe(true);
+    expect(toggle('easy-tue')!.getAttribute('aria-pressed')).toBe('true');
+    expect(toasts.at(-1)).toBe('“Easy run” marked as done.');
+    // The toggle is its own button: it doesn't open the edit dialog.
+    expect(root.querySelector<HTMLDialogElement>('.trn-dialog')!.open).toBe(false);
+
+    toggle('easy-tue')!.click();
+    await flush();
+    expect('status' in store.workouts[1]).toBe(false);
+    expect(chip('easy-tue').classList.contains('trn-st-missed')).toBe(true);
+    expect(toasts.at(-1)).toBe('“Easy run” is no longer marked as done.');
+  });
+
+  it('hides the toggle once a run is linked', async () => {
+    (store.workouts[1] as PlannedWorkout).linkedActivityId = 'mon-run';
+    dataListeners.forEach((fn) => fn('workouts'));
+    await flush();
+    expect(toggle('easy-tue')).toBeNull();
+    expect(toggle('long-sun')).not.toBeNull();
+  });
+});

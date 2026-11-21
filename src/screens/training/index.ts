@@ -12,7 +12,7 @@ import { loadActivePlan, pickActivePlan, saveActivePlan } from './active-plan';
 import { addDays, isDateStr, localDateOf, todayDate, weekStart } from './dates';
 import { openExportDialog, openGeneratorDialog, openImportDialog, openPlanDialog, openWorkoutDialog, type DialogContext } from './dialogs';
 import { t } from './i18n';
-import { linkRunTo, matchWorkouts } from './matching';
+import { linkRunTo, matchWorkouts, setManualDone } from './matching';
 import { computeProgress } from './progress';
 import { easyPaceOf } from './structure';
 import type { PlannedWorkout, TrainingPlan } from './types';
@@ -211,6 +211,13 @@ export const mount: ScreenMount = (root) => {
       const planWorkouts = workouts.filter((x) => x.planId === plan.id);
       const match = matchWorkouts(planWorkouts, activities, today());
       openWorkoutDialog(ctx, plan, { workout: w, result: match.byWorkout.get(w.id), easyPace: easyPaceOf(planWorkouts) });
+    },
+    'toggle-done': async (el) => {
+      const w = workouts.find((x) => x.id === el.dataset.id);
+      if (!w) return;
+      const done = w.status !== 'done';
+      await putMany('workouts', [setManualDone(w, done)]);
+      showToast(t(done ? 'markedDone' : 'unmarkedDone', { workout: workoutTitle(w) }));
     },
   };
 

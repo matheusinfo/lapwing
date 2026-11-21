@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Activity } from '../src/data/types';
 import { addDays, diffDays, isDateStr, localDateOf, parseDateInput, weekday, weekStart } from '../src/screens/training/dates';
-import { linkRunTo, manualDoneDistance, matchWorkouts, plannedDistance } from '../src/screens/training/matching';
+import { canToggleDone, linkRunTo, manualDoneDistance, matchWorkouts, plannedDistance, setManualDone } from '../src/screens/training/matching';
 import { computeProgress } from '../src/screens/training/progress';
 import { generatePlan, TEMPLATES, type GenText } from '../src/screens/training/generator';
 import { csvTemplate, exportPlanCsv, jsonTemplate, parseDuration, parsePlanCsv, parsePlanFile, parsePlanJson, splitCsv } from '../src/screens/training/csv';
@@ -123,6 +123,40 @@ describe('matchWorkouts', () => {
     expect(m.byWorkout.get('strength')!.status).toBe('done');
     expect(m.byWorkout.get('stale')!.activity?.id).toBe(a3.id);
     expect(m.extras.map((a) => a.id)).toEqual([a2.id]);
+  });
+
+  it('offers the one-tap done toggle only for due workouts without a run', () => {
+    const a = run('2026-10-28', 6);
+    const ws = [
+      wo('ran', '2026-10-28', 'easy', 6),
+      wo('missed', '2026-10-29', 'easy', 6),
+      wo('today', today, 'tempo', 8),
+      wo('future', '2026-11-02', 'easy', 6),
+      wo('future-done', '2026-11-03', 'cross', undefined, { status: 'done' }),
+      wo('rest', '2026-10-30', 'rest'),
+      wo('skipped', '2026-10-27', 'easy', 6, { status: 'skipped' }),
+    ];
+    const m = matchWorkouts(ws, [a], today, TZ);
+    const can = (id: string) => canToggleDone(m.byWorkout.get(id)!, today);
+    expect(can('ran')).toBe(false); // The run decides the status.
+    expect(can('missed')).toBe(true);
+    expect(can('today')).toBe(true);
+    expect(can('future')).toBe(false);
+    expect(can('future-done')).toBe(true); // Can still be undone.
+    expect(can('rest')).toBe(false);
+    expect(can('skipped')).toBe(true);
+  });
+
+  it('marks a workout done by hand and back to automatic', () => {
+    const skipped = wo('s', '2026-10-29', 'easy', 6, { status: 'skipped', unlinked: true });
+    const done = setManualDone(skipped, true);
+    expect(done).toEqual({ ...skipped, status: 'done' });
+    expect(skipped.status).toBe('skipped'); // Not mutated.
+    expect(matchWorkouts([done], [], today, TZ).byWorkout.get('s')!.status).toBe('done');
+    const auto = setManualDone(done, false);
+    expect('status' in auto).toBe(false);
+    expect(auto.unlinked).toBe(true);
+    expect(matchWorkouts([auto], [], today, TZ).byWorkout.get('s')!.status).toBe('missed');
   });
 
   it('links a run done on another day by hand, moving it between workouts', () => {

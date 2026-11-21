@@ -444,6 +444,49 @@
 .trn-run:hover {
   text-decoration: underline;
 }
+/* One-tap "mark as done" for a workout without a run; filled when on. */
+.trn-wo-done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.trn-wo-done svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trn-wo-done:hover,
+.trn-wo-done:focus-visible {
+  color: var(--good);
+  border-color: var(--good);
+}
+.trn-wo-done:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.trn-wo-done.is-on {
+  color: var(--good-ink);
+  background: var(--good-soft);
+  border-color: var(--good);
+}
+.trn-wo-done.is-on:hover {
+  color: var(--muted);
+  border-color: var(--muted);
+}
 
 .trn-extra {
   display: flex;

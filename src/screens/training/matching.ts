@@ -59,6 +59,28 @@ export function statusOf(w: PlannedWorkout, activity: Activity | undefined, toda
   return w.date < today ? 'missed' : 'upcoming';
 }
 
+/**
+ * Whether the week view offers the one-tap "mark as done" toggle: not on rest
+ * days, nor when a run is linked or matched (the run decides the status).
+ * Only for workouts due today or earlier, or already marked done (to undo).
+ */
+export function canToggleDone(r: Pick<WorkoutResult, 'workout' | 'activity'>, today: string): boolean {
+  const w = r.workout;
+  if (w.kind === 'rest' || r.activity) return false;
+  return w.status === 'done' || w.date <= today;
+}
+
+/**
+ * Marks a workout done by hand (replacing "skipped"), or with `done` false
+ * clears the manual status so it goes back to automatic.
+ */
+export function setManualDone(w: PlannedWorkout, done: boolean): PlannedWorkout {
+  const next = { ...w };
+  if (done) next.status = 'done';
+  else delete next.status;
+  return next;
+}
+
 /** Whether a run can be linked to this workout by hand (rest days can't hold a run). */
 export const canHoldRun = (w: Pick<PlannedWorkout, 'kind'>) => w.kind !== 'rest';
 

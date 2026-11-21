@@ -4,7 +4,7 @@ import { formatDistance, formatDuration, formatNumber, formatPace } from '../../
 import { getLang } from '../../i18n';
 import { addDays, dateToMs, localDateOf, weekStart } from './dates';
 import { t } from './i18n';
-import { canHoldRun, manualDoneDistance, plannedDistance, type MatchResult, type WorkoutResult } from './matching';
+import { canHoldRun, canToggleDone, manualDoneDistance, plannedDistance, type MatchResult, type WorkoutResult } from './matching';
 import type { PlanProgress, WeekVolume } from './progress';
 import { estimateStep, flattenSteps, OPEN_STEP_SECONDS, stepKindLabel, stepsSummary, stepText } from './structure';
 import { PLAN_GOALS, WORKOUT_KINDS, type PlannedWorkout, type TrainingPlan, type WorkoutKind, type WorkoutStatus, type WorkoutStep } from './types';
@@ -235,7 +235,15 @@ export interface WeekData {
   deload: boolean[];
 }
 
-function workoutChip(r: WorkoutResult): string {
+/** One-tap toggle for a workout done without an imported run (treadmill, strength…). */
+function doneToggle(r: WorkoutResult, today: string): string {
+  if (!canToggleDone(r, today)) return '';
+  const on = r.workout.status === 'done';
+  const label = esc(t(on ? 'undoManualDone' : 'statusManualDone'));
+  return `<button class="trn-wo-done${on ? ' is-on' : ''}" type="button" data-action="toggle-done" data-id="${esc(r.workout.id)}" aria-pressed="${on}" title="${label}" aria-label="${label}">${icon('check')}</button>`;
+}
+
+function workoutChip(r: WorkoutResult, today: string): string {
   const w = r.workout;
   const target = targetText(w);
   const run = r.activity
@@ -250,7 +258,7 @@ function workoutChip(r: WorkoutResult): string {
         ${target ? `<span class="trn-wo-target">${esc(target)}</span>` : ''}
         ${w.steps?.length ? structureBars(w.steps) : ''}
       </button>
-      <div class="trn-wo-foot">${statusBadge(r.status)}${run}</div>
+      <div class="trn-wo-foot">${statusBadge(r.status)}${run}${doneToggle(r, today)}</div>
     </div>`;
 }
 
@@ -299,7 +307,7 @@ export function weekCard(d: WeekData): string {
           <span class="trn-day-num">${esc(shortDate(date))}</span>
           <button class="trn-day-add" type="button" data-action="add-workout" data-date="${date}" title="${esc(t('addOnDay', { date: longDate }))}" aria-label="${esc(t('addOnDay', { date: longDate }))}">${icon('plus')}</button>
         </div>
-        ${results.map(workoutChip).join('')}
+        ${results.map((r) => workoutChip(r, d.today)).join('')}
         ${extraHtml}
       </div>`);
   }
