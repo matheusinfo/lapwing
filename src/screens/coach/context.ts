@@ -165,9 +165,20 @@ function load(data: CoachData, now: number): string {
   return lines.join('\n');
 }
 
+/** "Name" (id, goal, race date, completion) for lists of plans. */
+const planRef = (x: TrainingPlan) =>
+  `"${clip(x.name, 60)}" (id ${x.id}, goal ${x.goal}${x.raceDate ? `, race ${x.raceDate}` : ''}${x.completedAt !== undefined ? `, completed ${localDateOf(x.completedAt)}` : ''})`;
+
 function plan(data: CoachData, today: string): string {
   const day = planDay(data.plans, data.activePlanId, data.workouts, data.activities, today);
-  if (!day) return 'No training plan.';
+  if (!day) {
+    if (!data.plans.length) return 'No training plan.';
+    return [
+      'No active training plan (every plan is completed).',
+      `- Plans: ${data.plans.map(planRef).join('; ')}`,
+      'Use get_training_plan with a plan_id for every workout of a plan.',
+    ].join('\n');
+  }
   const p = day.plan;
   const workouts = data.workouts.filter((w) => w.planId === p.id).sort((a, b) => a.date.localeCompare(b.date));
   const match = matchWorkouts(workouts, data.activities, today);
@@ -194,7 +205,7 @@ function plan(data: CoachData, today: string): string {
   }
   const others = data.plans.filter((x) => x.id !== p.id);
   if (others.length) {
-    lines.push(`- Other plans: ${others.map((x) => `"${clip(x.name, 60)}" (id ${x.id}, goal ${x.goal}${x.raceDate ? `, race ${x.raceDate}` : ''})`).join('; ')}`);
+    lines.push(`- Other plans: ${others.map(planRef).join('; ')}`);
   }
   lines.push('Use get_training_plan for every workout of a plan.');
   return lines.join('\n');

@@ -32,7 +32,7 @@ A tela **Hoje** responde, num relance, à pergunta “o que eu faço hoje?”. E
 
 ### Treino de hoje
 
-- **Qual plano.** O mesmo que está escolhido em **Treinos** (o último que você selecionou lá). Sem escolha, vale o primeiro plano.
+- **Qual plano.** O mesmo que está escolhido em **Treinos** (o último que você selecionou lá). Sem escolha, vale o plano mais recente. Planos concluídos não aparecem aqui: se o escolhido estiver concluído, vale o plano aberto mais recente; se todos estiverem concluídos, a tela fica sem plano.
 - **Sem plano**, aparece um convite com o botão **Ir para Treinos**.
 - **Nada no dia**: aparece **Nada planejado para hoje.** Num dia de **Descanso**, aparece **Dia de descanso**.
 - **Situação e corrida ligada** seguem as mesmas regras de **Treinos**: a corrida do dia é ligada sozinha ao treino, ou à mão, arrastando na semana ([training.md](training.md)).
@@ -75,7 +75,7 @@ Se a tela fica aberta (por exemplo, num tablet ou num display na parede), ela pa
 ## Perguntas comuns
 
 **O treino de hoje é de outro plano.**
-A tela usa o plano escolhido em **Treinos**. Troque o plano no seletor **Plano** de lá.
+A tela usa o plano escolhido em **Treinos**. Troque o plano no seletor **Plano** de lá. Se o escolhido estiver concluído, a tela usa o plano aberto mais recente.
 
 **Corri, mas o treino continua “A fazer”.**
 Importe a corrida em **Análise**. Se ela não for ligada sozinha (por exemplo, porque você correu em outro dia), arraste a corrida até o treino em **Treinos**.

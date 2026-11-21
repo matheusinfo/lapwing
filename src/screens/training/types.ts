@@ -31,6 +31,12 @@ export interface TrainingPlan {
   /** Local date YYYY-MM-DD. */
   raceDate?: string;
   createdAt: number;
+  /**
+   * When the plan was marked completed (ms). A completed plan is kept for
+   * reference only: runs started after this never count for it, and its
+   * workouts can't be changed. Removed when the plan is reopened.
+   */
+  completedAt?: number;
 }
 
 export interface PlannedWorkout {

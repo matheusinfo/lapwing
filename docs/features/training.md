@@ -57,7 +57,19 @@ A distância e a duração do treino são estimadas a partir das etapas (aparece
 - **Distância semanal: planejado x corrido**: gráfico de barras do plano inteiro. Clique numa semana para ir até ela. **Ver como tabela** mostra os números.
 - **Corridas x metas**: as últimas 12 corridas ligadas a treinos, com a meta, o que você fez e **Pace x meta** (**Na meta** quando a diferença é de até 10 s/km).
 
-### 5. Exportar
+### 5. Concluir um plano
+
+Quando o plano acaba (a prova passou, ou você desistiu dele), clique em **Concluir plano**, no topo do cartão do plano, e confirme. A partir daí o plano fica **só para consulta**:
+
+- As corridas feitas depois da conclusão **não entram mais nele**: não são ligadas aos treinos, não aparecem como **Corrida extra** e não somam em **Corrido** nem no gráfico. As corridas de antes continuam valendo, mesmo que você as importe depois.
+- Os treinos não podem ser alterados: somem **Adicionar treino**, o **+** dos dias, o **✓** de **Marcar como feito**, o arrastar de corridas e o **Editar plano**. Clicar num treino abre **Ver treino**, com tudo bloqueado, mas ainda dá para exportar o treino (FIT, TCX, ICS).
+- No lugar da contagem da prova aparece **✓ Concluído em *data***, e no seletor **Plano** o nome ganha um **✓** na frente.
+- **Exportar** e **Excluir plano** continuam disponíveis.
+- **Hoje** e o **Treinador** deixam de usar o plano concluído e passam para o plano aberto mais recente (se houver).
+
+Para desfazer, clique em **Reabrir plano**: o plano volta a contar todas as corridas e a aceitar alterações. Os treinos que ainda estavam por fazer quando o plano foi concluído seguem as regras normais: quando a data passa, viram **Não feito**.
+
+### 6. Exportar
 
 Clique no ícone **Exportar** do plano, escolha o formato e clique em **Baixar**:
 
@@ -127,6 +139,9 @@ A ligação automática só junta corrida e treino do mesmo dia (no horário loc
 
 **Por que ficou “Parcial”?**
 A corrida teve menos de 80% da distância planejada.
+
+**Terminei o plano. Como impeço que as corridas novas caiam nele?**
+Clique em **Concluir plano** (veja [Concluir um plano](#5-concluir-um-plano)). Ele fica só para consulta e ignora as corridas feitas depois disso.
 
 **Consigo mandar o plano inteiro para o relógio?**
 Em .tcx, pelo Garmin Connect (web). O arquivo FIT é feito um treino por vez.

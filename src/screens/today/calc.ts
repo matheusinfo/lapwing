@@ -8,7 +8,7 @@ import type { Activity, AthleteSettings } from '../../data/types';
 import { fitnessFatigue, FITNESS_DAYS } from '../history/aggregate';
 import { goalProgress, sortGoals, type Goal, type GoalProgress } from '../insights/goals';
 import { overloadReport, type OverloadAlert, type OverloadStats } from '../insights/overload';
-import { pickActivePlan } from '../training/active-plan';
+import { pickCurrentPlan } from '../training/active-plan';
 import { addDays, diffDays, localDateOf, weekStart } from '../training/dates';
 import { manualDoneDistance, matchWorkouts, plannedDistance, type WorkoutResult } from '../training/matching';
 import type { PlannedWorkout, TrainingPlan } from '../training/types';
@@ -56,7 +56,8 @@ export function planDay(
   activities: Activity[],
   today: string,
 ): PlanDay | undefined {
-  const plan = pickActivePlan(plans, activePlanId);
+  // A completed plan is only kept for reference: Today follows an open one.
+  const plan = pickCurrentPlan(plans, activePlanId);
   if (!plan) return undefined;
   const planWorkouts = workouts.filter((w) => w.planId === plan.id).sort((a, b) => a.date.localeCompare(b.date));
   const match = matchWorkouts(planWorkouts, activities, today);

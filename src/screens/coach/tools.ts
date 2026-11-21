@@ -11,9 +11,9 @@ import { paceStarts, paceZoneSeconds } from '../../data/zones';
 import { elevationGainLoss, haversine, trackDistance } from '../../geo';
 import type { Coord, LngLat } from '../../types';
 import { aerobicDecoupling, bestEfforts, buildStreams, detectFastBlocks, kmSplits } from '../activity/calc';
-import { loadActivePlan, pickActivePlan } from '../training/active-plan';
+import { loadActivePlan, pickActivePlan, pickCurrentPlan } from '../training/active-plan';
 import { addDays, isDateStr, localDateOf } from '../training/dates';
-import { matchWorkouts } from '../training/matching';
+import { activitiesForPlan, matchWorkouts } from '../training/matching';
 import { computeProgress } from '../training/progress';
 import type { PlannedWorkout, TrainingPlan } from '../training/types';
 import { RouteState, type Segment } from '../routes/route/state';
@@ -58,11 +58,11 @@ async function listRuns(input: Record<string, unknown>, today: string): Promise<
   if (!inRange.length) return `No activities from ${from} to ${to}.`;
 
   // The plan workout each run counts for (active plan only).
-  const plan = pickActivePlan(plans, loadActivePlan());
+  const plan = defaultPlan(plans);
   const workoutOf = new Map<string, PlannedWorkout>();
   if (plan) {
     const planWorkouts = workouts.filter((w) => w.planId === plan.id);
-    const match = matchWorkouts(planWorkouts, activities, today);
+    const match = matchWorkouts(planWorkouts, activitiesForPlan(plan, activities), today);
     const byId = new Map(planWorkouts.map((w) => [w.id, w]));
     for (const [activityId, workoutId] of match.byActivity) workoutOf.set(activityId, byId.get(workoutId)!);
   }
@@ -152,6 +152,9 @@ async function runDetails(input: Record<string, unknown>, settings: AthleteSetti
   return lines.join('\n');
 }
 
+/** The plan being trained for, or else the one chosen on the Training screen (maybe completed). */
+const defaultPlan = (plans: TrainingPlan[]) => pickCurrentPlan(plans, loadActivePlan()) ?? pickActivePlan(plans, loadActivePlan());
+
 // ---- get_training_plan ----
 
 async function trainingPlan(input: Record<string, unknown>, today: string): Promise<string> {
@@ -167,14 +170,18 @@ async function trainingPlan(input: Record<string, unknown>, today: string): Prom
     plan = plans.find((p) => p.id === input.plan_id);
     if (!plan) throw new ToolInputError(`No plan with id ${input.plan_id}. Plans: ${plans.map((p) => `${p.id} "${p.name}"`).join(', ')}`);
   } else {
-    plan = pickActivePlan(plans, loadActivePlan());
+    plan = defaultPlan(plans);
   }
   if (!plan) return 'There is no active training plan.';
   const planWorkouts = workouts.filter((w) => w.planId === plan.id).sort((a, b) => a.date.localeCompare(b.date));
-  const match = matchWorkouts(planWorkouts, activities, today);
-  const progress = computeProgress(plan, planWorkouts, activities, match, today);
+  const planActivities = activitiesForPlan(plan, activities);
+  const match = matchWorkouts(planWorkouts, planActivities, today);
+  const progress = computeProgress(plan, planWorkouts, planActivities, match, today);
   const lines = [
     `Plan "${clip(plan.name, 80)}" (id ${plan.id}), goal ${plan.goal}${plan.raceDate ? `, race on ${plan.raceDate}` : ''}. Today is ${today}.`,
+    ...(plan.completedAt !== undefined
+      ? [`Completed on ${localDateOf(plan.completedAt)}: kept for reference, runs after that don't count for it.`]
+      : []),
     `Progress: ${progress.done} done, ${progress.partial} partial, ${progress.missed} missed, ${progress.skipped} skipped, ${progress.upcoming} to go; ` +
       `${km(progress.doneTotal, 1)} done of ${km(progress.plannedTotal, 1)} planned.`,
     '',

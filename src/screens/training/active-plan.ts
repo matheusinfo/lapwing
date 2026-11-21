@@ -22,7 +22,27 @@ export function saveActivePlan(id: string): void {
   }
 }
 
-/** The remembered plan, or the first one when it is gone (or none was chosen). */
-export function pickActivePlan<T extends Pick<TrainingPlan, 'id'>>(plans: T[], id: string | null): T | undefined {
-  return plans.find((p) => p.id === id) ?? plans[0];
+type PlanRef = Pick<TrainingPlan, 'id' | 'createdAt' | 'completedAt'>;
+
+/** The most recently created plan (the first one on a tie). */
+function newest<T extends PlanRef>(plans: T[]): T | undefined {
+  return plans.reduce<T | undefined>((best, p) => (!best || p.createdAt > best.createdAt ? p : best), undefined);
+}
+
+/**
+ * The plan shown on the Training screen: the remembered one, even when it is
+ * completed; otherwise the newest plan still open, or the newest of all.
+ */
+export function pickActivePlan<T extends PlanRef>(plans: T[], id: string | null): T | undefined {
+  return plans.find((p) => p.id === id) ?? newest(plans.filter((p) => !p.completedAt)) ?? newest(plans);
+}
+
+/**
+ * The plan being trained for now (Today, the coach): the remembered plan if
+ * it is still open, otherwise the newest open plan. Undefined when every plan
+ * is completed.
+ */
+export function pickCurrentPlan<T extends PlanRef>(plans: T[], id: string | null): T | undefined {
+  const open = plans.filter((p) => !p.completedAt);
+  return open.find((p) => p.id === id) ?? newest(open);
 }

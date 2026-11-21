@@ -269,4 +269,16 @@ describe('buildSnapshot', () => {
     expect(s).toMatch(/weekly distance goal 30\.0 km .*: 10\.0 km so far/);
     expect(s).toContain('longest run 21.10 km on 2026-11-08');
   });
+
+  it('follows an open plan and lists completed ones', () => {
+    const done: TrainingPlan = { id: 'old', name: 'Meia', goal: 'half', raceDate: '2026-11-08', createdAt: 2, completedAt: at('2026-11-09', 12) };
+    const only = buildSnapshot(data({ plans: [done], activePlanId: 'old' }), NOW, TODAY);
+    expect(only).toContain('No active training plan (every plan is completed).');
+    expect(only).toContain('"Meia" (id old, goal half, race 2026-11-08, completed 2026-11-09)');
+
+    const next: TrainingPlan = { id: 'new', name: '10K', goal: '10k', createdAt: 1 };
+    const both = buildSnapshot(data({ plans: [done, next], activePlanId: 'old' }), NOW, TODAY);
+    expect(both).toContain('Active plan "10K" (id new)');
+    expect(both).toContain('- Other plans: "Meia" (id old, goal half, race 2026-11-08, completed 2026-11-09)');
+  });
 });

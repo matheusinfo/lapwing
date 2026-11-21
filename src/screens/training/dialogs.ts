@@ -63,9 +63,11 @@ const footer = (submitLabel: string, extra = '') => `
 export function openWorkoutDialog(
   ctx: DialogContext,
   plan: TrainingPlan,
-  opts: { workout?: PlannedWorkout; date?: string; result?: WorkoutResult; easyPace?: number },
+  opts: { workout?: PlannedWorkout; date?: string; result?: WorkoutResult; easyPace?: number; readOnly?: boolean },
 ): void {
   const w = opts.workout;
+  // Completed plan: the same form, for reference only (export still works).
+  const readOnly = !!(w && opts.readOnly);
   const date = w?.date ?? opts.date ?? ctx.today();
   // Runs up to a week before or after the workout (a run may be linked to
   // another day's workout, even across weeks), plus the linked run wherever
@@ -105,7 +107,8 @@ export function openWorkoutDialog(
   const form = open(
     ctx,
     `
-    <h2>${w ? t('editWorkout') : t('newWorkout')}</h2>
+    <h2>${readOnly ? t('viewWorkout') : w ? t('editWorkout') : t('newWorkout')}</h2>
+    ${readOnly ? `<p class="muted trn-readonly-note">${t('workoutReadOnly')}</p>` : ''}
     <div class="trn-form-grid">
       <label class="field"><span>${t('fDate')}</span><input type="date" name="date" value="${esc(date)}" required /></label>
       <label class="field"><span>${t('fKind')}</span><select name="kind">${kindOptions(w?.kind ?? 'easy')}</select></label>
@@ -150,13 +153,22 @@ export function openWorkoutDialog(
         <small class="muted">${t('exportFitHint')}</small>
       </div>
     </div>
-    ${footer(
-      t('save'),
-      w
-        ? `<button class="btn danger" type="button" data-delete>${icon('trash')}${t('delete')}</button>
-           ${matched ? `<a class="btn ghost" href="#/activity/${encodeURIComponent(matched.id)}" data-close>${t('openRun')}</a>` : ''}`
-        : '',
-    )}`,
+    ${
+      readOnly
+        ? `<p class="trn-form-error" role="alert" hidden></p>
+           <div class="trn-form-actions">
+             ${matched ? `<a class="btn ghost" href="#/activity/${encodeURIComponent(matched.id)}" data-close>${t('openRun')}</a>` : ''}
+             <span class="trn-spacer"></span>
+             <button class="btn primary" type="button" data-close>${t('close')}</button>
+           </div>`
+        : footer(
+            t('save'),
+            w
+              ? `<button class="btn danger" type="button" data-delete>${icon('trash')}${t('delete')}</button>
+                 ${matched ? `<a class="btn ghost" href="#/activity/${encodeURIComponent(matched.id)}" data-close>${t('openRun')}</a>` : ''}`
+              : '',
+          )
+    }`,
   );
 
   form.querySelector('[data-delete]')?.addEventListener('click', async () => {
@@ -224,6 +236,16 @@ export function openWorkoutDialog(
     }
   };
   if (hasSteps) ensureEditor();
+  if (readOnly) {
+    // Everything but the export buttons is locked (steps editor included).
+    form
+      .querySelector('.trn-form-grid')!
+      .querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement>('input, select, textarea, button')
+      .forEach((el) => {
+        if (!el.hasAttribute('data-export')) el.disabled = true;
+      });
+    form.querySelector<HTMLElement>('[data-close]')?.focus();
+  }
   structuredBox.addEventListener('change', () => setStructured(structuredBox.checked));
   templateSel.addEventListener('change', async () => {
     const id = templateSel.value as StepTemplateId;
@@ -311,6 +333,7 @@ export function openWorkoutDialog(
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (readOnly) return;
     const next = collect();
     if (!next) return;
     await put('workouts', next);
@@ -417,13 +440,16 @@ export function openPlanDialog(ctx: DialogContext, plan?: TrainingPlan): void {
     if (!name) return showError(form, t('errName'));
     const raceDate = field('raceDate', form);
     if (raceDate && !isDateStr(raceDate)) return showError(form, t('errDate'));
+    // Fields the form doesn't show (completedAt) are kept.
     const next: TrainingPlan = {
+      ...plan,
       id: plan?.id ?? newId(),
       name,
       goal: field('goal', form) as PlanGoal,
       createdAt: plan?.createdAt ?? Date.now(),
     };
     if (raceDate) next.raceDate = raceDate;
+    else delete next.raceDate;
     await put('plans', next);
     if (!plan) ctx.selectPlan(next.id);
     ctx.dialog.close();

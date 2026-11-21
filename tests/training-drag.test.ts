@@ -21,7 +21,13 @@ vi.mock('../src/data/db', () => ({
     }
     dataListeners.forEach((fn) => fn(name));
   },
-  put: async () => {},
+  put: async (name: string, value: { id: string }) => {
+    const list = store[name] ?? (store[name] = []);
+    const i = list.findIndex((x) => x.id === value.id);
+    if (i >= 0) list[i] = value;
+    else list.push(value);
+    dataListeners.forEach((fn) => fn(name));
+  },
   remove: async () => {},
   newId: () => 'new',
   onDataChange: (fn: (s: string) => void) => {
@@ -31,6 +37,8 @@ vi.mock('../src/data/db', () => ({
 }));
 vi.mock('../src/screens/training/chart', () => ({ weeklyChart: () => ({ destroy() {} }) }));
 vi.mock('../src/ui/toast', () => ({ showToast: (m: string) => toasts.push(m) }));
+let confirmAnswer = true;
+vi.mock('../src/ui/confirm', () => ({ confirmDialog: async () => confirmAnswer }));
 
 const { mount } = await import('../src/screens/training');
 const { setLang } = await import('../src/i18n');
@@ -81,9 +89,24 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 let root: HTMLElement;
 let cleanup: (() => void) | void;
 
-beforeAll(() => setLang('en'));
+beforeAll(() => {
+  setLang('en');
+  // jsdom has no modal dialogs.
+  const proto = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
+  if (typeof proto.showModal !== 'function') {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+  }
+  if (typeof proto.close !== 'function') {
+    proto.close = function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+  }
+});
 beforeEach(async () => {
   toasts.length = 0;
+  confirmAnswer = true;
   localStorage.clear();
   store.plans = [plan];
   store.workouts = [wo('rest-mon', '2026-10-12', 'rest'), wo('easy-tue', '2026-10-13', 'easy', 8), wo('long-sun', '2026-10-18', 'long', 14)];
@@ -213,5 +236,79 @@ describe('training week: mark as done', () => {
     await flush();
     expect(toggle('easy-tue')).toBeNull();
     expect(toggle('long-sun')).not.toBeNull();
+  });
+});
+
+describe('completed plan', () => {
+  const savedPlan = () => store.plans[0] as TrainingPlan;
+  const click = async (action: string) => {
+    root.querySelector<HTMLElement>(`[data-action="${action}"]`)!.click();
+    await flush();
+    await flush();
+  };
+
+  it('asks before completing and then shows the plan read-only', async () => {
+    confirmAnswer = false;
+    await click('complete-plan');
+    expect(savedPlan().completedAt).toBeUndefined();
+
+    confirmAnswer = true;
+    await click('complete-plan');
+    expect(savedPlan().completedAt).toBeTypeOf('number');
+    expect(toasts.at(-1)).toBe('Plan “Half” completed.');
+    expect(root.querySelector('.trn-plan-done')!.textContent).toContain('Completed on');
+    expect(root.querySelector('#trn-plan option')!.textContent).toBe('✓ Half');
+    expect(root.querySelector('[data-action="reopen-plan"]')).not.toBeNull();
+    // Nothing left to add, edit, mark or drag.
+    for (const action of ['add-workout', 'edit-plan', 'toggle-done', 'complete-plan']) {
+      expect(root.querySelector(`[data-action="${action}"]`), action).toBeNull();
+    }
+    expect(root.querySelector('[data-drop]')).toBeNull();
+    expect(root.querySelector('[draggable="true"]')).toBeNull();
+    // Export and delete stay.
+    expect(root.querySelector('[data-action="export"]')).not.toBeNull();
+    expect(root.querySelector('[data-action="delete-plan"]')).not.toBeNull();
+  });
+
+  it('opens workouts for reference only', async () => {
+    savedPlan().completedAt = Date.now();
+    dataListeners.forEach((fn) => fn('plans'));
+    await flush();
+    root.querySelector<HTMLElement>('[data-action="edit-workout"][data-id="easy-tue"]')!.click();
+    const dialog = root.querySelector<HTMLDialogElement>('.trn-dialog')!;
+    expect(dialog.querySelector('h2')!.textContent).toBe('View workout');
+    expect(dialog.querySelector<HTMLInputElement>('input[name="date"]')!.disabled).toBe(true);
+    expect(dialog.querySelector<HTMLSelectElement>('select[name="status"]')!.disabled).toBe(true);
+    expect(dialog.querySelector('[type="submit"]')).toBeNull();
+    expect(dialog.querySelector('[data-delete]')).toBeNull();
+    expect(dialog.querySelector<HTMLButtonElement>('[data-export="ics"]')!.disabled).toBe(false);
+  });
+
+  it('ignores runs started after completion, until reopened', async () => {
+    // Completed on Monday before the 7:00 run: that run no longer shows up.
+    savedPlan().completedAt = local('2026-10-12', 6);
+    dataListeners.forEach((fn) => fn('plans'));
+    await flush();
+    expect(root.querySelector('.trn-extra')).toBeNull();
+
+    await click('reopen-plan');
+    expect('completedAt' in savedPlan()).toBe(false);
+    expect(toasts.at(-1)).toBe('Plan “Half” reopened.');
+    expect(root.querySelector('.trn-extra[data-run="mon-run"]')).not.toBeNull();
+    expect(root.querySelector('[data-action="add-workout"]')).not.toBeNull();
+  });
+
+  it('keeps the completion when the plan is edited', async () => {
+    const { openPlanDialog } = await import('../src/screens/training/dialogs');
+    const dialog = root.querySelector<HTMLDialogElement>('.trn-dialog')!;
+    const plan = { ...savedPlan(), completedAt: 123, raceDate: '2026-11-22' };
+    openPlanDialog({ dialog, today: () => '2026-11-21', activities: () => [], selectPlan: () => {} }, plan);
+    const form = dialog.querySelector('form')!;
+    form.querySelector<HTMLInputElement>('input[name="name"]')!.value = 'Half 2026';
+    form.querySelector<HTMLInputElement>('input[name="raceDate"]')!.value = '';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect(savedPlan()).toMatchObject({ name: 'Half 2026', completedAt: 123 });
+    expect('raceDate' in savedPlan()).toBe(false);
   });
 });

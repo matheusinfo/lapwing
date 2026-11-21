@@ -1,7 +1,7 @@
 import type { Activity } from '../../data/types';
 import { localDateOf } from './dates';
 import { estimateSteps } from './structure';
-import type { PlannedWorkout, WorkoutStatus, WorkoutStep } from './types';
+import type { PlannedWorkout, TrainingPlan, WorkoutStatus, WorkoutStep } from './types';
 
 /** A run that reaches less than this share of the target counts as partial. */
 export const PARTIAL_THRESHOLD = 0.8;
@@ -44,6 +44,16 @@ export function plannedDistance(w: Pick<PlannedWorkout, 'distance' | 'duration' 
 export function manualDoneDistance(r: Pick<WorkoutResult, 'status' | 'activity' | 'workout'>): number {
   if (r.status !== 'done' || r.activity || r.workout.kind === 'cross') return 0;
   return plannedDistance(r.workout) ?? 0;
+}
+
+/**
+ * The activities a plan can count: all of them, or for a completed plan only
+ * those started up to the moment it was completed, so later runs never go to
+ * it (neither matched to its workouts nor in its weekly volume).
+ */
+export function activitiesForPlan<A extends Pick<Activity, 'startTime'>>(plan: Pick<TrainingPlan, 'completedAt'>, activities: A[]): A[] {
+  const end = plan.completedAt;
+  return end === undefined ? activities : activities.filter((a) => a.startTime <= end);
 }
 
 export function statusOf(w: PlannedWorkout, activity: Activity | undefined, today: string): WorkoutStatus {

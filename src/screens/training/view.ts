@@ -23,6 +23,8 @@ const ICONS = {
   left: '<path d="m15 18-6-6 6-6"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  reopen: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
 };
 export const icon = (name: keyof typeof ICONS) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -115,12 +117,27 @@ function raceText(days: number | undefined): string {
   return t('racePast', { days: -days });
 }
 
+const mediumDate = (ms: number) => new Intl.DateTimeFormat(getLang(), { dateStyle: 'medium' }).format(ms);
+
 export function planCard(plans: TrainingPlan[], plan: TrainingPlan, progress: PlanProgress): string {
   const pct = (v: number) => `${formatNumber(v * 100, 0)}%`;
   const options = plans
-    .map((p) => `<option value="${esc(p.id)}" ${p.id === plan.id ? 'selected' : ''}>${esc(p.name)}</option>`)
+    .map((p) => {
+      const name = p.completedAt === undefined ? p.name : t('planOptionCompleted', { name: p.name });
+      return `<option value="${esc(p.id)}" ${p.id === plan.id ? 'selected' : ''}>${esc(name)}</option>`;
+    })
     .join('');
   const race = raceText(progress.daysToRace);
+  const completed = plan.completedAt !== undefined;
+  // Completed: the completion date replaces the race countdown, and the plan is read-only.
+  const status = completed
+    ? `<span class="badge good trn-plan-done">✓ ${esc(t('planCompletedOn', { date: mediumDate(plan.completedAt!) }))}</span>`
+    : plan.raceDate
+      ? `<span class="trn-race">${race} · ${esc(mediumDate(dateToMs(plan.raceDate)))}</span>`
+      : '';
+  const toggle = completed
+    ? `<button class="btn small trn-plan-toggle" type="button" data-action="reopen-plan" title="${esc(t('reopenPlanHint'))}">${icon('reopen')}<span>${t('reopenPlan')}</span></button>`
+    : `<button class="btn small trn-plan-toggle" type="button" data-action="complete-plan" title="${esc(t('completePlanHint'))}">${icon('flag')}<span>${t('completePlan')}</span></button>`;
   return `
     <section class="card trn-plan">
       <div class="trn-plan-head">
@@ -129,9 +146,10 @@ export function planCard(plans: TrainingPlan[], plan: TrainingPlan, progress: Pl
           <select id="trn-plan" aria-label="${t('plan')}">${options}</select>
         </label>
         <span class="badge">${goalLabel(plan.goal)}</span>
-        ${plan.raceDate ? `<span class="trn-race">${race} · ${esc(new Intl.DateTimeFormat(getLang(), { dateStyle: 'medium' }).format(dateToMs(plan.raceDate)))}</span>` : ''}
+        ${status}
         <div class="trn-plan-actions">
-          <button class="btn ghost small" type="button" data-action="edit-plan" title="${t('editPlan')}" aria-label="${t('editPlan')}">${icon('edit')}</button>
+          ${toggle}
+          ${completed ? '' : `<button class="btn ghost small" type="button" data-action="edit-plan" title="${t('editPlan')}" aria-label="${t('editPlan')}">${icon('edit')}</button>`}
           <button class="btn ghost small" type="button" data-action="export" title="${t('exportPlan')}" aria-label="${t('exportPlan')}">${icon('download')}</button>
           <button class="btn ghost small danger" type="button" data-action="delete-plan" title="${t('deletePlan')}" aria-label="${t('deletePlan')}">${icon('trash')}</button>
         </div>
@@ -233,6 +251,8 @@ export interface WeekData {
   timeZone?: string;
   /** Whether each shown week is an easier (deload) week. */
   deload: boolean[];
+  /** Completed plan: shown for reference only (no adding, linking or marking). */
+  readOnly?: boolean;
 }
 
 /** One-tap toggle for a workout done without an imported run (treadmill, strength…). */
@@ -243,27 +263,32 @@ function doneToggle(r: WorkoutResult, today: string): string {
   return `<button class="trn-wo-done${on ? ' is-on' : ''}" type="button" data-action="toggle-done" data-id="${esc(r.workout.id)}" aria-pressed="${on}" title="${label}" aria-label="${label}">${icon('check')}</button>`;
 }
 
-function workoutChip(r: WorkoutResult, today: string): string {
+/** A run in the week: dragged to link it to a workout, except in a completed plan. */
+const runAttrs = (a: Activity, readOnly: boolean) =>
+  readOnly ? '' : ` draggable="true" data-run="${esc(a.id)}" title="${esc(t('dragRunHint'))}"`;
+
+function workoutChip(r: WorkoutResult, today: string, readOnly: boolean): string {
   const w = r.workout;
   const target = targetText(w);
   const run = r.activity
-    ? `<a class="trn-run" href="#/activity/${encodeURIComponent(r.activity.id)}" draggable="true" data-run="${esc(r.activity.id)}" title="${esc(t('dragRunHint'))}">${icon('check')}${esc(runText(r.activity))}</a>`
+    ? `<a class="trn-run" href="#/activity/${encodeURIComponent(r.activity.id)}"${runAttrs(r.activity, readOnly)}>${icon('check')}${esc(runText(r.activity))}</a>`
     : '';
-  const drop = canHoldRun(w) ? ` data-drop="${esc(w.id)}"` : '';
+  const drop = canHoldRun(w) && !readOnly ? ` data-drop="${esc(w.id)}"` : '';
   return `
     <div class="trn-wo trn-kind-${w.kind} trn-st-${r.status}"${drop}>
-      <button class="trn-wo-main" type="button" data-action="edit-workout" data-id="${esc(w.id)}" title="${t('editWorkout')}">
+      <button class="trn-wo-main" type="button" data-action="edit-workout" data-id="${esc(w.id)}" title="${t(readOnly ? 'viewWorkout' : 'editWorkout')}">
         <span class="trn-wo-kind">${kindLabel(w.kind)}</span>
         <span class="trn-wo-title">${esc(workoutTitle(w))}</span>
         ${target ? `<span class="trn-wo-target">${esc(target)}</span>` : ''}
         ${w.steps?.length ? structureBars(w.steps) : ''}
       </button>
-      <div class="trn-wo-foot">${statusBadge(r.status)}${run}${doneToggle(r, today)}</div>
+      <div class="trn-wo-foot">${statusBadge(r.status)}${run}${readOnly ? '' : doneToggle(r, today)}</div>
     </div>`;
 }
 
 export function weekCard(d: WeekData): string {
   const isThisWeek = d.start === weekStart(d.today);
+  const readOnly = !!d.readOnly;
   const dayHtml: string[] = [];
   let planned = 0, doneCount = 0, countable = 0;
   for (let i = 0; i < 7 * d.span; i++) {
@@ -289,14 +314,14 @@ export function weekCard(d: WeekData): string {
     const extras = d.runs.filter((a) => localDateOf(a.startTime, d.timeZone) === date && !d.match.byActivity.has(a.id));
     const extraHtml = extras
       .map(
-        (a) => `<a class="trn-extra" href="#/activity/${encodeURIComponent(a.id)}" draggable="true" data-run="${esc(a.id)}" title="${esc(t('dragRunHint'))}">
+        (a) => `<a class="trn-extra" href="#/activity/${encodeURIComponent(a.id)}"${runAttrs(a, readOnly)}>
           <span class="badge">${t('extra')}</span><span>${esc(runText(a))}</span></a>`,
       )
       .join('');
     const classes = ['trn-day', date === d.today ? 'is-today' : '', date < d.today ? 'is-past' : ''].join(' ');
     // Dropping a run anywhere on the day links it to the day's first workout
     // still waiting for a run (or its first non-rest workout).
-    const holders = results.filter((r) => canHoldRun(r.workout));
+    const holders = readOnly ? [] : results.filter((r) => canHoldRun(r.workout));
     const dayTarget = holders.find((r) => !r.activity) ?? holders[0];
     const dayDrop = dayTarget ? ` data-drop="${esc(dayTarget.workout.id)}"` : '';
     const longDate = new Intl.DateTimeFormat(getLang(), { weekday: 'long', day: 'numeric', month: 'long' }).format(dateToMs(date));
@@ -305,9 +330,9 @@ export function weekCard(d: WeekData): string {
         <div class="trn-day-head">
           <span class="trn-day-name">${esc(weekdayName(date))}</span>
           <span class="trn-day-num">${esc(shortDate(date))}</span>
-          <button class="trn-day-add" type="button" data-action="add-workout" data-date="${date}" title="${esc(t('addOnDay', { date: longDate }))}" aria-label="${esc(t('addOnDay', { date: longDate }))}">${icon('plus')}</button>
+          ${readOnly ? '' : `<button class="trn-day-add" type="button" data-action="add-workout" data-date="${date}" title="${esc(t('addOnDay', { date: longDate }))}" aria-label="${esc(t('addOnDay', { date: longDate }))}">${icon('plus')}</button>`}
         </div>
-        ${results.map((r) => workoutChip(r, d.today)).join('')}
+        ${results.map((r) => workoutChip(r, d.today, readOnly)).join('')}
         ${extraHtml}
       </div>`);
   }
@@ -331,7 +356,7 @@ export function weekCard(d: WeekData): string {
           <button class="btn small" type="button" data-action="week-prev" title="${t('prevWeek')}" aria-label="${t('prevWeek')}">${icon('left')}</button>
           <button class="btn small" type="button" data-action="week-today" ${isThisWeek ? 'disabled' : ''}>${t('today')}</button>
           <button class="btn small" type="button" data-action="week-next" title="${t('nextWeek')}" aria-label="${t('nextWeek')}">${icon('right')}</button>
-          <button class="btn small primary" type="button" data-action="add-workout">${icon('plus')}<span>${t('addWorkout')}</span></button>
+          ${d.readOnly ? '' : `<button class="btn small primary" type="button" data-action="add-workout">${icon('plus')}<span>${t('addWorkout')}</span></button>`}
         </div>
       </div>
       <dl class="trn-week-summary">

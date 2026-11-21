@@ -83,6 +83,11 @@
 .trn-plan-actions .btn {
   padding: 0 7px;
 }
+/* "Complete plan" / "Reopen plan": labelled, apart from the icon buttons. */
+.trn-plan-actions .trn-plan-toggle {
+  margin-right: 6px;
+  padding: 0 10px;
+}
 
 .trn-progress {
   height: 8px;
@@ -938,4 +943,10 @@
   .trn-chart {
     height: 200px;
   }
+}
+
+/* Workout dialog of a completed plan (read-only). */
+.trn-readonly-note {
+  margin: -4px 0 12px;
+  font-size: 13px;
 }

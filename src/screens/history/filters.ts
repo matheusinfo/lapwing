@@ -8,7 +8,7 @@
 import { parsePace } from '../../format';
 import type { Activity, ActivityType } from '../../data/types';
 import type { PlannedWorkout, TrainingPlan, WorkoutKind } from '../training/types';
-import { matchWorkouts } from '../training/matching';
+import { activitiesForPlan, matchWorkouts } from '../training/matching';
 import { dayKey, searchByName } from './aggregate';
 
 export const ACTIVITY_TYPES: ActivityType[] = ['run', 'trail-run', 'walk', 'other'];
@@ -231,7 +231,7 @@ export function workoutKindsByActivity(
     const own = workouts.filter((w) => w.planId === plan.id);
     if (!own.length) continue;
     const byId = new Map(own.map((w) => [w.id, w]));
-    for (const [activityId, workoutId] of matchWorkouts(own, activities, today).byActivity) {
+    for (const [activityId, workoutId] of matchWorkouts(own, activitiesForPlan(plan, activities), today).byActivity) {
       const w = byId.get(workoutId);
       if (w && !out.has(activityId)) out.set(activityId, w.kind);
     }

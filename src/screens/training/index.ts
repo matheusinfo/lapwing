@@ -12,7 +12,7 @@ import { loadActivePlan, pickActivePlan, saveActivePlan } from './active-plan';
 import { addDays, isDateStr, localDateOf, todayDate, weekStart } from './dates';
 import { openExportDialog, openGeneratorDialog, openImportDialog, openPlanDialog, openWorkoutDialog, type DialogContext } from './dialogs';
 import { t } from './i18n';
-import { linkRunTo, matchWorkouts, setManualDone } from './matching';
+import { activitiesForPlan, linkRunTo, matchWorkouts, setManualDone } from './matching';
 import { computeProgress } from './progress';
 import { easyPaceOf } from './structure';
 import type { PlannedWorkout, TrainingPlan } from './types';
@@ -81,6 +81,7 @@ export const mount: ScreenMount = (root) => {
     location.hash = start ? `#/training?week=${start}` : '#/training';
   };
   const activePlan = () => pickActivePlan(plans, activePlanId)!;
+  const isCompleted = (plan: TrainingPlan) => plan.completedAt !== undefined;
 
   const ctx: DialogContext = {
     dialog,
@@ -105,11 +106,13 @@ export const mount: ScreenMount = (root) => {
     const plan = activePlan();
     const now = today();
     const planWorkouts = workouts.filter((w) => w.planId === plan.id);
-    const match = matchWorkouts(planWorkouts, activities, now);
-    const progress = computeProgress(plan, planWorkouts, activities, match, now);
+    // A completed plan ignores runs started after it was completed.
+    const planActivities = activitiesForPlan(plan, activities);
+    const match = matchWorkouts(planWorkouts, planActivities, now);
+    const progress = computeProgress(plan, planWorkouts, planActivities, match, now);
     const week = currentWeek();
     const weekEnd = addDays(week, 7 * weekSpan - 1);
-    const weekRuns = activities.filter((a) => {
+    const weekRuns = planActivities.filter((a) => {
       const d = localDateOf(a.startTime);
       return d >= week && d <= weekEnd && (a.type === 'run' || a.type === 'trail-run');
     });
@@ -131,6 +134,7 @@ export const mount: ScreenMount = (root) => {
         match,
         runs: weekRuns,
         deload,
+        readOnly: isCompleted(plan),
       }),
       chartCard(progress.weeks),
       compareCard([...match.byWorkout.values()]),
@@ -161,7 +165,30 @@ export const mount: ScreenMount = (root) => {
     generate: () => openGeneratorDialog(ctx),
     import: () => openImportDialog(ctx, { csv: downloadCsvTemplate, json: downloadJsonTemplate }),
     'new-plan': () => openPlanDialog(ctx),
-    'edit-plan': () => openPlanDialog(ctx, activePlan()),
+    'edit-plan': () => {
+      const plan = activePlan();
+      if (!isCompleted(plan)) openPlanDialog(ctx, plan);
+    },
+    'complete-plan': async () => {
+      const plan = activePlan();
+      if (isCompleted(plan)) return;
+      const ok = await confirmDialog({
+        title: t('completePlanTitle'),
+        message: t('confirmCompletePlan', { name: plan.name }),
+        confirmLabel: t('completePlan'),
+      });
+      if (!ok) return;
+      await putMany('plans', [{ ...plan, completedAt: Date.now() }]);
+      showToast(t('planCompleted', { name: plan.name }));
+    },
+    'reopen-plan': async () => {
+      const plan = activePlan();
+      if (!isCompleted(plan)) return;
+      const next = { ...plan };
+      delete next.completedAt;
+      await putMany('plans', [next]);
+      showToast(t('planReopened', { name: plan.name }));
+    },
     'delete-plan': async () => {
       const plan = activePlan();
       const own = workouts.filter((w) => w.planId === plan.id);
@@ -197,6 +224,7 @@ export const mount: ScreenMount = (root) => {
       render();
     },
     'add-workout': (el) => {
+      if (isCompleted(activePlan())) return;
       const week = currentWeek();
       const now = today();
       const fallback = now >= week && now <= addDays(week, 7 * weekSpan - 1) ? now : week;
@@ -209,12 +237,17 @@ export const mount: ScreenMount = (root) => {
       if (!w) return;
       const plan = activePlan();
       const planWorkouts = workouts.filter((x) => x.planId === plan.id);
-      const match = matchWorkouts(planWorkouts, activities, today());
-      openWorkoutDialog(ctx, plan, { workout: w, result: match.byWorkout.get(w.id), easyPace: easyPaceOf(planWorkouts) });
+      const match = matchWorkouts(planWorkouts, activitiesForPlan(plan, activities), today());
+      openWorkoutDialog(ctx, plan, {
+        workout: w,
+        result: match.byWorkout.get(w.id),
+        easyPace: easyPaceOf(planWorkouts),
+        readOnly: isCompleted(plan),
+      });
     },
     'toggle-done': async (el) => {
       const w = workouts.find((x) => x.id === el.dataset.id);
-      if (!w) return;
+      if (!w || isCompleted(activePlan())) return;
       const done = w.status !== 'done';
       await putMany('workouts', [setManualDone(w, done)]);
       showToast(t(done ? 'markedDone' : 'unmarkedDone', { workout: workoutTitle(w) }));
@@ -267,6 +300,7 @@ export const mount: ScreenMount = (root) => {
 
   async function linkRun(activityId: string, workoutId: string): Promise<void> {
     const plan = activePlan();
+    if (isCompleted(plan)) return;
     const changed = linkRunTo(workouts.filter((w) => w.planId === plan.id), activityId, workoutId);
     if (!changed.length) return;
     await putMany('workouts', changed);

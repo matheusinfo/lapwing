@@ -60,6 +60,13 @@ describe('planDay', () => {
     expect(planDay([], null, [], [], TODAY)).toBeUndefined();
   });
 
+  it('skips completed plans', () => {
+    const ws = [wo('a', TODAY, 'easy', 6), wo('b', TODAY, 'long', 15, { planId: 'p2' })];
+    const done = plan('p1', { completedAt: 1 });
+    expect(planDay([done, plan('p2')], 'p1', ws, [], TODAY)!.plan.id).toBe('p2');
+    expect(planDay([done], 'p1', ws, [], TODAY)).toBeUndefined();
+  });
+
   it('uses the plan chosen on the Training screen, or the first one', () => {
     const plans = [plan('p1'), plan('p2')];
     const ws = [wo('a', TODAY, 'easy', 6), wo('b', TODAY, 'long', 15, { planId: 'p2' })];

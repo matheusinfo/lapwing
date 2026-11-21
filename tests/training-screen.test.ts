@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Activity } from '../src/data/types';
 import { addDays, diffDays, isDateStr, localDateOf, parseDateInput, weekday, weekStart } from '../src/screens/training/dates';
-import { canToggleDone, linkRunTo, manualDoneDistance, matchWorkouts, plannedDistance, setManualDone } from '../src/screens/training/matching';
+import { activitiesForPlan, canToggleDone, linkRunTo, manualDoneDistance, matchWorkouts, plannedDistance, setManualDone } from '../src/screens/training/matching';
+import { pickActivePlan, pickCurrentPlan } from '../src/screens/training/active-plan';
 import { computeProgress } from '../src/screens/training/progress';
 import { generatePlan, TEMPLATES, type GenText } from '../src/screens/training/generator';
 import { csvTemplate, exportPlanCsv, jsonTemplate, parseDuration, parsePlanCsv, parsePlanFile, parsePlanJson, splitCsv } from '../src/screens/training/csv';
@@ -157,6 +158,34 @@ describe('matchWorkouts', () => {
     expect('status' in auto).toBe(false);
     expect(auto.unlinked).toBe(true);
     expect(matchWorkouts([auto], [], today, TZ).byWorkout.get('s')!.status).toBe('missed');
+  });
+
+  it('ignores runs started after a plan was completed', () => {
+    const before = run('2026-10-28', 6);
+    const after = run('2026-10-29', 6);
+    const ws = [wo('w1', '2026-10-28', 'easy', 6), wo('w2', '2026-10-29', 'easy', 6)];
+    const open = matchWorkouts(ws, activitiesForPlan({}, [before, after]), today, TZ);
+    expect(open.byWorkout.get('w2')!.status).toBe('done');
+
+    const plan = { completedAt: before.startTime + 3_600_000 };
+    expect(activitiesForPlan(plan, [before, after])).toEqual([before]);
+    const closed = matchWorkouts(ws, activitiesForPlan(plan, [before, after]), today, TZ);
+    expect(closed.byWorkout.get('w1')!.activity?.id).toBe(before.id);
+    expect(closed.byWorkout.get('w2')!.status).toBe('missed');
+    expect(closed.extras).toEqual([]);
+  });
+
+  it('picks the plan to show and the plan being trained for', () => {
+    const p = (id: string, createdAt: number, completedAt?: number) => ({ id, createdAt, ...(completedAt ? { completedAt } : {}) });
+    const plans = [p('old', 1, 5), p('mid', 2), p('new', 3, 9)];
+    // Training shows the remembered plan even when completed; else the newest open one.
+    expect(pickActivePlan(plans, 'old')!.id).toBe('old');
+    expect(pickActivePlan(plans, null)!.id).toBe('mid');
+    expect(pickActivePlan([p('a', 1, 5), p('b', 2, 6)], 'gone')!.id).toBe('b');
+    // Today and the coach only follow an open plan.
+    expect(pickCurrentPlan(plans, 'old')!.id).toBe('mid');
+    expect(pickCurrentPlan(plans, 'mid')!.id).toBe('mid');
+    expect(pickCurrentPlan([p('a', 1, 5)], 'a')).toBeUndefined();
   });
 
   it('links a run done on another day by hand, moving it between workouts', () => {
