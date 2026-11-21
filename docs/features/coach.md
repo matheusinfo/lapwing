@@ -32,7 +32,7 @@ As respostas usam os seus números: volume das últimas semanas, corridas recent
 
 ## Detalhes
 
-- **O que o treinador recebe.** No começo de cada conversa o app monta um resumo dos seus dados (perfil e zonas, volume semanal das últimas 12 semanas, as 15 atividades mais recentes, melhores esforços e previsões dos últimos 90 dias, forma e alertas, plano ativo e metas). Esse resumo vale para a conversa inteira.
+- **O que o treinador recebe.** No começo de cada conversa o app monta um resumo dos seus dados (perfil e zonas, volume semanal das últimas 12 semanas, as 15 atividades mais recentes, melhores esforços e previsões dos últimos 90 dias, forma e alertas, plano ativo e metas). O plano ativo é o escolhido em **Treinos**, se ainda estiver aberto; senão, o plano aberto mais recente. Planos concluídos entram só como lista, com a data de conclusão. Esse resumo vale para a conversa inteira.
 - **Consultas.** Durante a conversa ele pode pedir ao app: a lista de corridas de um período, os detalhes de uma corrida (parciais por km, FC, altimetria, tempo nas zonas), o plano de treino completo e a rota aberta em **Rotas**. Essas consultas rodam no seu navegador, com os dados mais recentes.
 - **Onde fica a conversa.** Só neste navegador (`localStorage`, chave `lapwing-coach:conversation`). Ela não entra no backup nem na sincronização entre aparelhos.
 - **Modelo.** Claude Opus 5.5, com raciocínio adaptativo e esforço médio. Se o modelo recusar uma pergunta por política de segurança, a API tenta outro modelo automaticamente.
