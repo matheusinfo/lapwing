@@ -186,8 +186,14 @@ function parseCentral(v: DataView, count: number): ZipEntry[] {
       if (id === 0x0001) {
         let f = e + 4;
         const end = Math.min(f + len, extraEnd);
-        if (size === 0xffffffff && f + 8 <= end) (size = u64(v, f)), (f += 8);
-        if (compressedSize === 0xffffffff && f + 8 <= end) (compressedSize = u64(v, f)), (f += 8);
+        if (size === 0xffffffff && f + 8 <= end) {
+          size = u64(v, f);
+          f += 8;
+        }
+        if (compressedSize === 0xffffffff && f + 8 <= end) {
+          compressedSize = u64(v, f);
+          f += 8;
+        }
         if (offset === 0xffffffff && f + 8 <= end) offset = u64(v, f);
       }
       e += 4 + len;

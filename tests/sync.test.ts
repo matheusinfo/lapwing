@@ -216,13 +216,12 @@ describe('SyncEngine', () => {
   it('keeps a key changed while its push was in flight', async () => {
     mem.current = 'A';
     mem.dbs.A.get('goals')!.set('g', { id: 'g', v: 1 });
-    let e: SyncEngine;
     const racing = (async (input: RequestInfo | URL, init?: RequestInit) => {
       // The record changes again while its first version is on the wire.
       if (String(input).endsWith('/push')) e.record('goals', ['g']);
       return server.fetch(input, init);
     }) as typeof fetch;
-    e = new SyncEngine({ fetch: racing, storage: memStorage(), compress: false });
+    const e = new SyncEngine({ fetch: racing, storage: memStorage(), compress: false });
     await e.probe();
     await e.sync();
     expect(server.s.pushes).toBeGreaterThanOrEqual(1);

@@ -22,6 +22,7 @@ function inline(text: string): string {
     .replace(/__([^_]+?)__/g, '<strong>$1</strong>')
     .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>')
     .replace(/(^|[^_\w])_([^_\s][^_]*?)_(?!\w)/g, '$1<em>$2</em>');
+  // eslint-disable-next-line no-control-regex -- \u0000 delimits the placeholders set above
   return out.replace(/\u0000(\d+)\u0000/g, (_, i: string) => codes[+i]);
 }
 

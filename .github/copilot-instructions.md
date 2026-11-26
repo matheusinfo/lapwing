@@ -10,8 +10,7 @@
 - `npm test -- tests/training-screen.test.ts -t "matches a run"` runs a named test.
 - `npm run coach` bundles and starts the optional coach server (reads `.env`); `npm run build:coach` only bundles it to `coach/dist/server.mjs`.
 - `npm run fixtures -- 2026-10-31` regenerates deterministic GPX fixtures through that end date. The date argument is optional.
-
-There is no lint script configured.
+- `npm run lint` runs ESLint (`eslint.config.js`: the recommended JS and typescript-eslint rules, no style rules; there is no formatter). Silence a deliberate exception with `// eslint-disable-next-line <rule> -- reason`.
 
 - `docker compose up -d --build` builds the Docker image (`Dockerfile`: Node build stage → unprivileged nginx serving `dist/` with `docker/nginx.conf`) and serves the app on port 8080. See `docs/getting-started/docker.md`.
 

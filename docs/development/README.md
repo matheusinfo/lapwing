@@ -19,7 +19,7 @@ docs/development/
 ## Atalhos
 
 - Primeira vez no projeto: [setup.md](setup.md) → [conventions.md](conventions.md).
-- Antes de abrir um PR: `npm run build` (inclui typecheck de app e testes) e `npm test`. Não há script de lint.
+- Antes de abrir um PR: `npm run build` (inclui typecheck de app e testes) e `npm test`, mais `npm run lint`.
 - Nova funcionalidade com tela própria: [adding-a-screen.md](adding-a-screen.md).
 
 ## Veja também

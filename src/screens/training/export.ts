@@ -149,6 +149,7 @@ export const exportPlanIcs = (plan: Pick<TrainingPlan, 'name'>, workouts: Export
 const xml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!)
     // Characters XML 1.0 doesn't allow.
+    // eslint-disable-next-line no-control-regex -- stripping them is the point
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 
 /** RestrictedToken_t: collapsed whitespace, 1–15 characters. */

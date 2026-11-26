@@ -14,6 +14,7 @@
 | `npm run preview` | `vite preview` | Serve o `dist/` gerado |
 | `npm test` | `vitest run` | Suíte completa uma vez |
 | `npm run typecheck` | `tsc --noEmit && tsc --noEmit -p tests` | Só TypeScript |
+| `npm run lint` | `eslint .` | ESLint (`eslint.config.js`): regras recomendadas de JS e TypeScript, sem regras de estilo |
 | `npm run fixtures` | `node scripts/make-fixtures.mjs` | Regenera `tests/fixtures/runs/` (apaga os arquivos existentes) |
 | `npm run build:coach` | `node scripts/build-coach.mjs` | Gera o servidor do treinador num arquivo só, `coach/dist/server.mjs` |
 | `npm run coach` | `build:coach` + `node --env-file-if-exists=.env coach/dist/server.mjs` | Sobe o servidor do treinador em `127.0.0.1:8001`, lendo a chave do `.env` ([coach.md](../features/coach.md)) |
@@ -27,7 +28,7 @@ npx vitest                                                   # modo watch
 npm run fixtures -- 2026-10-31                               # fixtures até essa data (padrão 2026-10-31)
 ```
 
-Não há script de lint nem de formatação.
+Não há formatter: o lint só aponta prováveis erros, nunca reformata o código. Exceções pontuais vão com `// eslint-disable-next-line <regra> -- motivo`.
 
 ## Docker
 

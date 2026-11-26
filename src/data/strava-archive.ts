@@ -97,7 +97,7 @@ const norm = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .replace(/[  ]/g, ' ')
+    .replace(/[\u00a0\u202f]/g, ' ')
     .toLowerCase()
     .trim();
 
@@ -158,7 +158,9 @@ export function readActivitiesCsv(text: string): CsvActivity[] | null {
     let bad = 0;
     for (const r of body) {
       const v = at(r, i);
-      if (v) looksLikeActivityPath(v) ? ok++ : bad++;
+      if (!v) continue;
+      if (looksLikeActivityPath(v)) ok++;
+      else bad++;
     }
     return ok > 0 && ok >= bad * 4 ? ok : 0;
   };
@@ -250,7 +252,7 @@ function monthIndex(word: string): number | undefined {
  * "1 de nov. de 2026, 09:00:15", "1 nov. 2026, 09:00:15", ISO dates.
  */
 export function parseStravaDate(text: string): number | undefined {
-  const s = text.replace(/[  ]/g, ' ').trim();
+  const s = text.replace(/[\u00a0\u202f]/g, ' ').trim();
   if (!s) return undefined;
   const iso = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(s);
   if (iso) {

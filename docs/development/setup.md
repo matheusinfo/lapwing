@@ -40,7 +40,7 @@ O Vite serve a aplicação em modo desenvolvimento (porta padrão do Vite, 5173)
 | `npm run typecheck` | Só as duas checagens de TypeScript |
 | `npm run fixtures [-- YYYY-MM-DD]` | Regenera os GPX de `tests/fixtures/runs/` ([testing.md](testing.md#fixtures)) |
 
-Não há script de lint nem formatter configurado. Lista completa com exemplos em [commands.md](../reference/commands.md).
+`npm run lint` roda o ESLint (`eslint.config.js`, só regras que apontam prováveis erros); não há formatter. Lista completa com exemplos em [commands.md](../reference/commands.md).
 
 ## Configuração
 

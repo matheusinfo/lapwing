@@ -45,7 +45,7 @@ describe('parseActivityTcx', () => {
 
   it('accepts a BOM and any namespace prefix', () => {
     const ns = 'xmlns:t="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:x="ext"';
-    const text = `﻿<t:TrainingCenterDatabase ${ns}><t:Activities><t:Activity Sport="Running"><t:Lap><t:Track>
+    const text = `\ufeff<t:TrainingCenterDatabase ${ns}><t:Activities><t:Activity Sport="Running"><t:Lap><t:Track>
       <t:Trackpoint><t:Time>2026-10-01T07:00:00Z</t:Time><t:Position><t:LatitudeDegrees>1</t:LatitudeDegrees><t:LongitudeDegrees>2</t:LongitudeDegrees></t:Position>
         <t:Cadence>84</t:Cadence><t:Extensions><x:TPX><x:Watts>199</x:Watts></x:TPX></t:Extensions></t:Trackpoint>
       <t:Trackpoint><t:Position><t:LatitudeDegrees>1.0001</t:LatitudeDegrees><t:LongitudeDegrees>2</t:LongitudeDegrees></t:Position></t:Trackpoint>

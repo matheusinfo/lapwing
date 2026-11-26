@@ -176,7 +176,7 @@ export const mount: ScreenMount = (root) => {
 
   function render(): void {
     const stick = nearBottom();
-    let html = '';
+    let html: string;
     if (status === 'checking') html = `<p class="muted cch-center">${esc(t('checking'))}</p>`;
     else if (status !== 'ready') html = setupHtml();
     else {

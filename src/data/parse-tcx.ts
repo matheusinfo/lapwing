@@ -46,7 +46,7 @@ function activityType(raw: string | null): ActivityType {
 /** Parses a TCX activity. Throws GpxError('invalid') for non-TCX text, GpxError('empty') without GPS points. */
 export function parseActivityTcx(text: string): ParsedActivity {
   // Strava's TCX exports can start with whitespace before the XML declaration, which XML forbids.
-  const doc = new DOMParser().parseFromString(text.replace(/^[\s﻿]+/, ''), 'application/xml');
+  const doc = new DOMParser().parseFromString(text.replace(/^[\s\ufeff]+/, ''), 'application/xml');
   if (doc.getElementsByTagName('parsererror').length || doc.documentElement.localName !== 'TrainingCenterDatabase') {
     throw new GpxError('invalid');
   }

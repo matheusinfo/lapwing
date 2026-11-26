@@ -193,11 +193,11 @@ export function splitCsv(text: string, delimiter: string): string[][] {
   return rows;
 }
 
-const normalizeHeader = (h: string) => h.trim().toLowerCase().replace(/^﻿/, '').replace(/\s+/g, '_');
+const normalizeHeader = (h: string) => h.trim().toLowerCase().replace(/^\ufeff/, '').replace(/\s+/g, '_');
 
 export function parsePlanCsv(text: string): PlanImport {
   const errors: ImportError[] = [];
-  const clean = text.replace(/^﻿/, '');
+  const clean = text.replace(/^\ufeff/, '');
   const firstLine = clean.split(/\r?\n/, 1)[0] ?? '';
   if (!clean.trim()) return { workouts: [], errors: [{ line: 0, code: 'empty' }] };
   const counts = [',', ';', '\t'].map((d) => [d, firstLine.split(d).length - 1] as const);
