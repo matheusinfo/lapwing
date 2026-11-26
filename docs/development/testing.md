@@ -34,7 +34,7 @@
 | Lógica com DOM (`DOMParser`, `Blob`, storage) | `activity`, `gpx`, `parse-tcx`, `workout-structure`, `workout-export`, `strava`, `legacy-storage`, `theme`, `theme-tokens`, `confirm` | jsdom |
 | Importação com banco simulado | `strava-archive` (CSV, tipos, datas, `sniffFormat`, `importStravaArchive`, `importActivityFiles`) | jsdom |
 | Lógica com banco simulado | `backup`, `gear`, `sync` | Node |
-| Lógica com banco simulado e `localStorage` | `routes-library` (helpers de `data/routes.ts`, migração do rascunho, `OpenRoute`), `coach-routes` (ferramentas de rota do treinador) | jsdom |
+| Lógica com banco simulado e `localStorage` | `routes-library` (helpers de `data/routes.ts`, migração do rascunho, `OpenRoute`), `routes-background` (rota deixada no meio do roteamento: `RoutingQueue` real, `fetch` respondido à mão, `writeIfUnchanged` com `sameRecord`), `coach-routes` (ferramentas de rota do treinador) | jsdom |
 | Telas montadas | `activity-screen`, `activity-report-shoe`, `compare-screen`, `gear-screen`, `history-filters-screen`, `insights-screen`, `backup-section`, `strava-section`, `routes-screen`, `training-routes` (rota de um treino: semana, diálogo, arquivos de plano, remarcação) | jsdom |
 | App instalável (lógica pura e build) | `pwa-sw` (`routeRequest` na raiz e em subcaminho, caches, share target), `pwa-build` (plugin: `sw.js` lista todos os arquivos e o build id só muda com o conteúdo; manifesto e ícones), `pwa-shared` (arquivos compartilhados num Cache API em memória) | Node |
 | App instalável (página) | `pwa-update` (fluxo de atualização com workers e registro falsos, `shouldAutoUpdate`, aviso em en/pt-BR), `pwa-share-import` (tela Análise recebendo arquivos compartilhados) | jsdom |
@@ -88,6 +88,7 @@ Telas com Chart.js/MapLibre trocam esses módulos por dublês, o que também per
 | `../src/ui/toast` | `{ showToast: vi.fn() }` | Mensagens mostradas |
 | `../src/screens/history/charts` | stub | Isola a tabela/filtros |
 | `../src/screens/routes/map`, `route/editor`, `route/router`, `profile-panel` | `createRouteMap` com `ready` resolvido; `RouteEditor` que só guarda o `RouteState` (o teste edita a rota por ele); `RoutingQueue` sem rede | Salvar, abrir, links e mudanças de outros aparelhos em `routes-screen`, sem MapLibre nem BRouter |
+| `../src/screens/routes/background` | O módulo real com `finishRouting`, `cancelFinishing` e `resumeFinishing` trocados por `vi.fn` | Em `routes-screen`, só quando o roteamento em segundo plano começa ou é cancelado (a lógica fica em `routes-background`) |
 
 Importe a tela **depois** dos mocks, com import dinâmico de nível superior:
 

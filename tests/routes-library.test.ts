@@ -7,6 +7,8 @@ const mem = vi.hoisted(() => ({
   failPut: false,
   puts: 0,
   ids: 0,
+  /** Writes wait for this (a slow store). */
+  gate: Promise.resolve(),
 }));
 
 vi.mock('../src/data/db', () => ({
@@ -14,6 +16,7 @@ vi.mock('../src/data/db', () => ({
   get: async (_store: string, id: string) => structuredClone(mem.routes.get(id)),
   getAll: async () => [...mem.routes.values()].map((r) => structuredClone(r)),
   put: async (_store: string, value: { id: string }) => {
+    await mem.gate;
     if (mem.failPut) throw new Error('quota');
     mem.puts++;
     mem.routes.set(value.id, structuredClone(value));
@@ -55,6 +58,7 @@ beforeEach(() => {
   mem.routes.clear();
   mem.failPut = false;
   mem.puts = 0;
+  mem.gate = Promise.resolve();
   localStorage.clear();
 });
 
@@ -236,6 +240,23 @@ describe('OpenRoute', () => {
     await named.save(content('Prova', []));
     await named.leave(content('Prova', []));
     expect(mem.routes.has(named.id)).toBe(true);
+  });
+
+  it('tells when the writes already started have landed, even when leaving has nothing new to write', async () => {
+    const open = OpenRoute.fresh();
+    let land!: () => void;
+    mem.gate = new Promise<void>((resolve) => (land = resolve));
+    const saving = open.save(content('Prova', [A, B], [seg(A, B)]));
+    // The same content: nothing to write, but the save above is still on its way.
+    await open.leave(content('Prova', [A, B], [seg(A, B)]));
+    let settled = false;
+    const done = open.settled().then(() => (settled = true));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(settled).toBe(false);
+    land();
+    await done;
+    expect(mem.routes.get(open.id)).toMatchObject({ name: 'Prova' });
+    expect(await saving).toBe(true);
   });
 
   it('tries again after a failed write', async () => {

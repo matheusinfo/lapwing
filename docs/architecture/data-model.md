@@ -163,6 +163,7 @@ Os tipos de segmento moram em `data/types.ts` (a camada de dados guarda rotas); 
 |---|---|
 | `listRoutes()` | Todas, `updatedAt` mais recente primeiro |
 | `getRoute(id)`, `saveRoute(route)`, `deleteRoute(id)`, `renameRoute(id, name)` | Acesso à store (pelos genéricos de `db.ts`, então a sincronização vê) |
+| `replaceRoute(expected, next)` | Grava `next` só se o registro ainda é exatamente `expected` (`writeIfUnchanged`); usado pelo roteamento em segundo plano ([routing-engine.md](routing-engine.md#rota-deixada-no-meio-do-roteamento)) |
 | `buildRoute(fields)` | Monta o registro com `distance`/`elevationGain` e uma cópia da geometria |
 | `routeQualifies(name, n)` | Se a rota merece ser guardada: nome ou pelo menos 2 waypoints |
 | `isValidGeometry`, `isValidRoute` | Checam a invariante antes de abrir um registro |
