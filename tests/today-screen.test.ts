@@ -12,6 +12,9 @@ const db = vi.hoisted(() => ({
   workouts: [] as unknown[],
   goals: [] as unknown[],
   shoes: [] as unknown[] | 'fail',
+  routes: [] as { id: string }[] | 'fail',
+  /** Route ids read one by one (Today never reads the whole store). */
+  routeReads: [] as string[],
   listeners: new Set<(store: string) => void>(),
 }));
 
@@ -28,7 +31,17 @@ vi.mock('../src/data/db', () => ({
           ? [...db.goals]
           : store === 'shoes'
             ? [...(db.shoes as unknown[])]
-            : [];
+            : store === 'routes'
+              ? (() => {
+                  throw new Error('Today must read routes by id');
+                })()
+              : [];
+  },
+  get: async (store: string, id: string) => {
+    if (store !== 'routes') throw new Error(`unexpected get(${store})`);
+    if (db.routes === 'fail') throw new Error('blocked');
+    db.routeReads.push(id);
+    return structuredClone(db.routes.find((r) => r.id === id));
   },
   onDataChange: (fn: (store: string) => void) => {
     db.listeners.add(fn);
@@ -117,6 +130,8 @@ beforeEach(() => {
   db.workouts = [];
   db.goals = [];
   db.shoes = [];
+  db.routes = [];
+  db.routeReads = [];
   downloads.length = 0;
   document.body.innerHTML = '<div id="toast"></div><main></main>';
   root = document.querySelector('main')!;
@@ -311,5 +326,60 @@ describe('today screen', () => {
     expect(root.classList.contains('tdy-root')).toBe(false);
     expect(db.listeners.size).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+  it("links today's workout and the next ones to their saved routes", async () => {
+    const route = (id: string, name: string, distance: number) => ({
+      id, name, waypoints: [], segments: [], distance, elevationGain: 0, createdAt: 1, updatedAt: 1,
+    });
+    db.plans = [PLAN];
+    db.routes = [route('lake', 'Lake <loop>', 10234), route('hills', '', 6000)];
+    db.workouts = [
+      wo('w1', TODAY, 'easy', { distance: 10000, routeId: 'lake' }),
+      wo('w2', '2026-11-12', 'tempo', { title: 'Hills', routeId: 'hills' }),
+      wo('w3', '2026-11-13', 'easy', { title: 'Lost', routeId: 'gone' }),
+      wo('old', '2026-11-01', 'easy', { routeId: 'old-route' }),
+    ];
+    cleanup = mount(root, {});
+    await loaded();
+
+    // Only the routes of workouts from today on are read, one by one.
+    expect(db.routeReads.sort()).toEqual(['gone', 'hills', 'lake']);
+    const link = root.querySelector<HTMLAnchorElement>('.tdy-workout .tdy-route')!;
+    expect(link.getAttribute('href')).toBe('#/routes?id=lake');
+    expect(link.textContent!.replace(/\s+/g, ' ').trim()).toBe('Open route · Lake <loop> · 10.23 km');
+    expect(link.innerHTML).toContain('Lake &lt;loop&gt;');
+
+    const up = [...root.querySelectorAll('.tdy-upcoming li')];
+    const upLink = up[0].querySelector<HTMLAnchorElement>('.tdy-up-route')!;
+    expect(upLink.getAttribute('href')).toBe('#/routes?id=hills');
+    expect(upLink.getAttribute('aria-label')).toBe('Open route: Running route · 6.00 km');
+    // A deleted route shows nothing.
+    expect(up[1].querySelector('.tdy-up-route')).toBeNull();
+
+    // Renamed elsewhere: only the routes are read again.
+    db.routes = [route('lake', 'Lake loop', 10500), route('hills', '', 6000)];
+    db.routeReads = [];
+    for (const fn of db.listeners) fn('routes');
+    await vi.waitFor(() => expect(root.querySelector('.tdy-route')!.textContent).toContain('Lake loop · 10.50 km'));
+    expect(db.routeReads.sort()).toEqual(['gone', 'hills', 'lake']);
+
+    // Deleted: the link goes away, the workout stays.
+    db.routes = [route('hills', '', 6000)];
+    for (const fn of db.listeners) fn('routes');
+    await vi.waitFor(() => expect(root.querySelector('.tdy-route')).toBeNull());
+    expect(root.querySelector('.tdy-workout .tdy-wo-title')!.textContent).toBe('Easy run');
+  });
+
+  it('still shows the day when the routes cannot be read', async () => {
+    db.plans = [PLAN];
+    db.workouts = [wo('w1', TODAY, 'easy', { distance: 10000, routeId: 'lake' })];
+    db.routes = 'fail';
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    cleanup = mount(root, {});
+    await loaded();
+    expect(root.querySelector('.tdy-workout .tdy-wo-target')!.textContent).toBe('10 km');
+    expect(root.querySelector('.tdy-route')).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

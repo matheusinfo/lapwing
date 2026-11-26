@@ -66,6 +66,12 @@ export interface PlannedWorkout {
    * and `duration` usually hold estimates derived from the steps.
    */
   steps?: WorkoutStep[];
+  /**
+   * Saved route (store `routes`) to run this workout on. Kept when the route
+   * is deleted: the screens then show no route, and it comes back if the
+   * route does (e.g. it reaches this device later through sync).
+   */
+  routeId?: string;
 }
 
 // ---- Structured workouts ----

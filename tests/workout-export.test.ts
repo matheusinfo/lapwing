@@ -349,7 +349,7 @@ describe('workout and export dialogs', () => {
     }
     document.body.innerHTML = '<div class="trn-root"><dialog class="trn-dialog"></dialog></div>';
     const dialog = document.querySelector('dialog')!;
-    const ctx = { dialog, today: () => '2026-11-04', activities: () => [], selectPlan: () => {} };
+    const ctx = { dialog, today: () => '2026-11-04', activities: () => [], routes: () => new Map(), selectPlan: () => {} };
     return { ctx, dialog, openExportDialog, openWorkoutDialog };
   };
   const trainingPlan = { id: 'p', name: 'Plano 10K', goal: '10k' as const, createdAt: 0 };

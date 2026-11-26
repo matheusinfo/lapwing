@@ -11,6 +11,7 @@ import { overloadReport, type OverloadAlert, type OverloadStats } from '../insig
 import { pickCurrentPlan } from '../training/active-plan';
 import { addDays, diffDays, localDateOf, weekStart } from '../training/dates';
 import { manualDoneDistance, matchWorkouts, plannedDistance, type WorkoutResult } from '../training/matching';
+import { routeIdsOf } from '../training/route-link';
 import type { PlannedWorkout, TrainingPlan } from '../training/types';
 
 /** How many workouts after today the "next workouts" list shows. */
@@ -94,6 +95,13 @@ export function planDay(
     workoutOfRun,
   };
 }
+
+/**
+ * Saved routes Today may show: those of workouts from today on, in any plan
+ * (a superset, so the screen still has them after midnight or a plan switch).
+ */
+export const routeIdsAhead = (workouts: PlannedWorkout[], today: string): string[] =>
+  routeIdsOf(workouts.filter((w) => w.date >= today));
 
 export type FormState = 'fresh' | 'balanced' | 'tired';
 

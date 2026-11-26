@@ -2,6 +2,7 @@ import './training.css';
 import type { ScreenMount } from '../../app/screen';
 import { currentQuery } from '../../app/router';
 import { getAll, listActivities, onDataChange, putMany, remove } from '../../data/db';
+import { listRoutes } from '../../data/routes';
 import type { Activity } from '../../data/types';
 import { onLangChange, t as tg } from '../../i18n';
 import { showToast } from '../../ui/toast';
@@ -14,6 +15,7 @@ import { openExportDialog, openGeneratorDialog, openImportDialog, openPlanDialog
 import { t } from './i18n';
 import { activitiesForPlan, linkRunTo, matchWorkouts, setManualDone } from './matching';
 import { computeProgress } from './progress';
+import { routeLookup, type RouteLookup } from './route-link';
 import { planMove } from './shift';
 import { openShiftDialog } from './shift-dialog';
 import { easyPaceOf } from './structure';
@@ -74,10 +76,13 @@ export const mount: ScreenMount = (root) => {
   let plans: TrainingPlan[] = [];
   let workouts: PlannedWorkout[] = [];
   let activities: Activity[] = [];
+  /** Saved routes (most recently changed first), for workouts linked to one. */
+  let routes: RouteLookup = new Map();
   let activePlanId = loadActivePlan();
   let weekSpan = loadWeekSpan();
   let chart: Chart | null = null;
   let loadId = 0;
+  let routesLoadId = 0;
   let loaded = false;
   let disposed = false;
 
@@ -135,6 +140,7 @@ export const mount: ScreenMount = (root) => {
     dialog,
     today,
     activities: () => activities,
+    routes: () => routes,
     selectPlan: (id) => {
       activePlanId = id;
       saveActivePlan(id);
@@ -183,6 +189,7 @@ export const mount: ScreenMount = (root) => {
         runs: weekRuns,
         deload,
         readOnly: isCompleted(plan),
+        routes,
       }),
       chartCard(progress.weeks),
       compareCard([...match.byWorkout.values()]),
@@ -192,18 +199,40 @@ export const mount: ScreenMount = (root) => {
     if (canvas) chart = weeklyChart(canvas, progress.weeks, week, setWeek);
   }
 
+  /** Saved routes by id. Optional: a failure only hides the routes of workouts. */
+  async function loadRoutes(): Promise<RouteLookup> {
+    try {
+      return routeLookup(await listRoutes());
+    } catch (err) {
+      console.warn('Training: could not load saved routes', err);
+      return new Map();
+    }
+  }
+
   async function reload(): Promise<void> {
     const id = ++loadId;
-    const [p, w, a] = await Promise.all([
+    const routesId = ++routesLoadId;
+    const [p, w, a, r] = await Promise.all([
       getAll<TrainingPlan>('plans'),
       getAll<PlannedWorkout>('workouts'),
       listActivities(),
+      loadRoutes(),
     ]);
     if (disposed || id !== loadId) return;
     plans = p.sort((x, y) => y.createdAt - x.createdAt);
     workouts = w;
     activities = a;
+    if (routesId === routesLoadId) routes = r;
     loaded = true;
+    render();
+  }
+
+  /** Only the routes changed (renamed, deleted, or edited in another tab). */
+  async function reloadRoutes(): Promise<void> {
+    const id = ++routesLoadId;
+    const r = await loadRoutes();
+    if (disposed || id !== routesLoadId) return;
+    routes = r;
     render();
   }
 
@@ -265,7 +294,7 @@ export const mount: ScreenMount = (root) => {
     },
     'export-csv': () => {
       const plan = activePlan();
-      downloadText(exportPlanCsv(workouts.filter((w) => w.planId === plan.id)), `${slug(plan.name)}.csv`, 'text/csv');
+      downloadText(exportPlanCsv(workouts.filter((w) => w.planId === plan.id), routes), `${slug(plan.name)}.csv`, 'text/csv');
     },
     'template-csv': () => downloadCsvTemplate(),
     'template-json': () => downloadJsonTemplate(),
@@ -444,6 +473,7 @@ export const mount: ScreenMount = (root) => {
   window.addEventListener('hashchange', onHash);
   const offData = onDataChange((store) => {
     if (store === 'activities' || store === 'plans' || store === 'workouts') void reload();
+    else if (store === 'routes') void reloadRoutes();
   });
   const offLang = onLangChange(render);
 

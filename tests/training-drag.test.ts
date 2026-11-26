@@ -302,7 +302,7 @@ describe('completed plan', () => {
     const { openPlanDialog } = await import('../src/screens/training/dialogs');
     const dialog = root.querySelector<HTMLDialogElement>('.trn-dialog')!;
     const plan = { ...savedPlan(), completedAt: 123, raceDate: '2026-11-22' };
-    openPlanDialog({ dialog, today: () => '2026-11-21', activities: () => [], selectPlan: () => {} }, plan);
+    openPlanDialog({ dialog, today: () => '2026-11-21', activities: () => [], routes: () => new Map(), selectPlan: () => {} }, plan);
     const form = dialog.querySelector('form')!;
     form.querySelector<HTMLInputElement>('input[name="name"]')!.value = 'Half 2026';
     form.querySelector<HTMLInputElement>('input[name="raceDate"]')!.value = '';

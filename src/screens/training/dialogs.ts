@@ -10,6 +10,7 @@ import { downloadFile, exportIcs, exportPlanIcs, exportTcx, exportWorkoutFit, fi
 import { generatePlan, TEMPLATES, type GenGoal, type GenKey, type GenText } from './generator';
 import { t } from './i18n';
 import type { WorkoutResult } from './matching';
+import { routeHref, routeText, type RouteLookup } from './route-link';
 import { createStepsEditor, type StepsEditor } from './steps-editor';
 import { buildTemplate, distance as stepDistance, paceRange, simpleStep, STEP_TEMPLATES, time as stepTime, type StepTemplateId } from './structure';
 import type { PlannedWorkout, PlanGoal, TrainingPlan, WorkoutDraft, WorkoutKind, WorkoutStep } from './types';
@@ -20,6 +21,8 @@ export interface DialogContext {
   dialog: HTMLDialogElement;
   today: () => string;
   activities: () => Activity[];
+  /** Saved routes, most recently changed first. */
+  routes: () => RouteLookup;
   /** Called after a plan is created, to select it. */
   selectPlan: (planId: string) => void;
 }
@@ -103,6 +106,17 @@ export function openWorkoutDialog(
   ].join('');
   const matched = opts.result?.activity;
   const hasSteps = !!w?.steps?.length;
+  // Saved routes, newest first. A route deleted since stays selected (as
+  // "Deleted route"), so saving keeps the link until the user changes it.
+  const routes = ctx.routes();
+  const routeId = w?.routeId ?? '';
+  const routeOptions = [
+    `<option value="">${t('routeNone')}</option>`,
+    ...(routeId && !routes.has(routeId) ? [`<option value="${esc(routeId)}" selected>${t('routeDeleted')}</option>`] : []),
+    ...[...routes.values()].map(
+      (r) => `<option value="${esc(r.id)}" ${r.id === routeId ? 'selected' : ''}>${esc(routeText(r))}</option>`,
+    ),
+  ].join('');
 
   const form = open(
     ctx,
@@ -116,6 +130,14 @@ export function openWorkoutDialog(
       <label class="field"><span>${t('fDistance')}</span><input type="text" inputmode="decimal" name="distance" placeholder="8" value="${w?.distance ? esc(fmtKm(w.distance)) : ''}" /></label>
       <label class="field"><span>${t('fDuration')}</span><input type="text" name="duration" placeholder="45:00" value="${esc(durationInput(w?.duration))}" /></label>
       <label class="field"><span>${t('fPace')}</span><input type="text" name="pace" placeholder="5:30" value="${esc(paceInput(w?.pace))}" /></label>
+      <div class="field trn-span2 trn-route-field">
+        <label for="trn-wo-route">${t('fRoute')}</label>
+        <div class="trn-route-row">
+          <select id="trn-wo-route" name="route">${routeOptions}</select>
+          <a class="btn ghost small trn-route-open" href="#/routes" data-close hidden>${icon('route')}${t('openRoute')}</a>
+        </div>
+        ${routes.size || routeId ? '' : `<small class="muted">${t('routeNoSaved')}</small>`}
+      </div>
       <div class="trn-span2 trn-structured">
         <div class="trn-structured-head">
           <label class="trn-check"><input type="checkbox" name="structured" ${hasSteps ? 'checked' : ''} /><span>${t('structured')}</span></label>
@@ -244,7 +266,7 @@ export function openWorkoutDialog(
       .forEach((el) => {
         if (!el.hasAttribute('data-export')) el.disabled = true;
       });
-    form.querySelector<HTMLElement>('[data-close]')?.focus();
+    form.querySelector<HTMLElement>('.trn-form-actions [data-close]')?.focus();
   }
   structuredBox.addEventListener('change', () => setStructured(structuredBox.checked));
   templateSel.addEventListener('change', async () => {
@@ -272,6 +294,24 @@ export function openWorkoutDialog(
   const updateExportRow = () => (exportRow.hidden = !RUNNING_KINDS.includes(kindSel.value as WorkoutKind));
   kindSel.addEventListener('change', updateExportRow);
   updateExportRow();
+
+  // ---- Route: a link to open it, and its distance when the workout has none yet ----
+  const routeSel = form.elements.namedItem('route') as HTMLSelectElement;
+  const routeLink = form.querySelector<HTMLAnchorElement>('.trn-route-open')!;
+  /** Distance put in by the last route picked; replaced when another route is picked. */
+  let routeDist: string | null = null;
+  const syncRoute = (prefill: boolean) => {
+    const r = routes.get(routeSel.value);
+    routeLink.hidden = !r;
+    if (r) routeLink.href = routeHref(r.id);
+    // Up to the 500 km the distance field accepts.
+    const fits = r && r.distance > 0 && r.distance <= 500_000;
+    if (prefill && fits && (distInput.value.trim() === '' || distInput.value === routeDist)) {
+      distInput.value = routeDist = fmtKm(r.distance);
+    }
+  };
+  routeSel.addEventListener('change', () => syncRoute(true));
+  syncRoute(false);
 
   /** The workout as entered, or null after showing what's wrong. */
   const collect = (): PlannedWorkout | null => {
@@ -311,6 +351,8 @@ export function openWorkoutDialog(
     const description = field('description', form);
     if (description) next.description = description;
     if (steps?.length) next.steps = steps;
+    const route = field('route', form);
+    if (route) next.routeId = route;
     if (w) {
       const status = field('status', form);
       if (status === 'done' || status === 'skipped') next.status = status;
@@ -327,8 +369,8 @@ export function openWorkoutDialog(
     if (!next) return;
     const name = `${next.date}-${fileSlug(workoutTitle(next), 'workout')}`;
     if (format === 'fit') downloadFile(exportWorkoutFit(next), `${name}.fit`, 'application/vnd.ant.fit');
-    else if (format === 'tcx') downloadFile(exportTcx([next], { schedule: true }), `${name}.tcx`, 'application/vnd.garmin.tcx+xml');
-    else if (format === 'ics') downloadFile(exportIcs(workoutTitle(next), [next]), `${name}.ics`, 'text/calendar');
+    else if (format === 'tcx') downloadFile(exportTcx([next], { schedule: true, routes }), `${name}.tcx`, 'application/vnd.garmin.tcx+xml');
+    else if (format === 'ics') downloadFile(exportIcs(workoutTitle(next), [next], { routes }), `${name}.ics`, 'text/calendar');
   });
 
   form.addEventListener('submit', async (e) => {
@@ -411,10 +453,11 @@ export function openExportDialog(ctx: DialogContext, plan: TrainingPlan, workout
     if (!list.length) return;
     const name = fileSlug(plan.name);
     const f = format();
-    if (f === 'ics') downloadFile(exportPlanIcs(plan, list), `${name}.ics`, 'text/calendar');
-    else if (f === 'tcx') downloadFile(exportTcx(list, { schedule: true }), `${name}.tcx`, 'application/vnd.garmin.tcx+xml');
-    else if (f === 'csv') downloadFile(exportPlanCsv(list), `${name}.csv`, 'text/csv');
-    else downloadFile(exportPlanJson(plan, list), `${name}.json`, 'application/json');
+    const routes = ctx.routes();
+    if (f === 'ics') downloadFile(exportPlanIcs(plan, list, { routes }), `${name}.ics`, 'text/calendar');
+    else if (f === 'tcx') downloadFile(exportTcx(list, { schedule: true, routes }), `${name}.tcx`, 'application/vnd.garmin.tcx+xml');
+    else if (f === 'csv') downloadFile(exportPlanCsv(list, routes), `${name}.csv`, 'text/csv');
+    else downloadFile(exportPlanJson(plan, list, routes), `${name}.json`, 'application/json');
     ctx.dialog.close();
     showToast(t('exportDone', { count: list.length }));
   });
@@ -628,7 +671,8 @@ export function openImportDialog(ctx: DialogContext, downloads: { csv: () => voi
       showToast(t('readError'), 'error');
       return;
     }
-    parsed = parsePlanFile(text, file.name);
+    // A route link is kept only for a route saved here (ids don't carry over between installs).
+    parsed = parsePlanFile(text, file.name, { routeIds: new Set(ctx.routes().keys()) });
     const { workouts, errors } = parsed;
     const lastRace = [...workouts].reverse().find((w) => w.kind === 'race')?.date;
     const raceDate = parsed.raceDate ?? lastRace ?? '';

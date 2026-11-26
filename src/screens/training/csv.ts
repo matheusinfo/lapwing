@@ -15,14 +15,20 @@
  *   structure.ts, e.g. "wu 15min; 8x(run 400m @4:00-4:10, rec 200m); cd 10min"
  * - status (optional column): done / skipped (also feito, pulado…); empty
  *   leaves the workout to automatic matching with imported runs
+ * - route (export only): the name of the saved route linked to the workout,
+ *   for people reading the file; ignored on import
  *
  * JSON: { "name", "goal", "raceDate", "workouts": [ { date, kind, title,
- * distanceKm, duration, pace, description, steps, status } ] } or just the
- * workouts array. `steps` is an array of WorkoutStep objects or the text format.
+ * distanceKm, duration, pace, description, steps, status, routeId, route } ] }
+ * or just the workouts array. `steps` is an array of WorkoutStep objects or
+ * the text format. `route` is the route's name, for reading only; `routeId` is
+ * linked again on import only when that route is saved here (route ids are
+ * local: the same id exists only on this device or devices synced with it).
  */
 import { parsePace } from '../../format';
 import { addDays, isDateStr, parseDateInput, weekStart } from './dates';
 import { parseStepsText, sanitizeSteps, stepsToText, stripStepIds } from './structure';
+import { routeName, routeOf, type RouteLookup } from './route-link';
 import { PLAN_GOALS, WORKOUT_KINDS, type PlanGoal, type PlannedWorkout, type TrainingPlan, type WorkoutDraft, type WorkoutKind } from './types';
 
 export type ImportErrorCode = 'empty' | 'columns' | 'json' | 'date' | 'kind' | 'distance' | 'duration' | 'pace' | 'steps' | 'status';
@@ -222,7 +228,12 @@ export function parsePlanCsv(text: string): PlanImport {
   return { workouts, errors };
 }
 
-export function parsePlanJson(text: string): PlanImport {
+export interface PlanParseOptions {
+  /** Saved routes here: a workout's `routeId` is kept only when it is one of them. */
+  routeIds?: ReadonlySet<string>;
+}
+
+export function parsePlanJson(text: string, opts: PlanParseOptions = {}): PlanImport {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -262,6 +273,8 @@ export function parsePlanJson(text: string): PlanImport {
     }
     const draft = rowToDraft(raw, i + 1, errors);
     if (draft && steps) draft.steps = steps;
+    // Never a link to a route that isn't here (from another install, or deleted).
+    if (draft && typeof item.routeId === 'string' && opts.routeIds?.has(item.routeId)) draft.routeId = item.routeId;
     if (draft) workouts.push(draft);
   });
   if (!workouts.length && !errors.length) errors.push({ line: 0, code: 'empty' });
@@ -272,10 +285,10 @@ export function parsePlanJson(text: string): PlanImport {
 }
 
 /** Picks the parser from the file name or content. */
-export function parsePlanFile(text: string, fileName = ''): PlanImport {
+export function parsePlanFile(text: string, fileName = '', opts: PlanParseOptions = {}): PlanImport {
   const t = text.trim();
   return fileName.toLowerCase().endsWith('.json') || t.startsWith('{') || t.startsWith('[')
-    ? parsePlanJson(text)
+    ? parsePlanJson(text, opts)
     : parsePlanCsv(text);
 }
 
@@ -294,12 +307,14 @@ const mmss = (s: number) => {
 };
 
 /**
- * CSV export. The "steps" and "status" columns are only added when some
- * workout is structured or manually marked.
+ * CSV export. The "steps", "status" and "route" columns are only added when
+ * some workout is structured, manually marked or linked to a saved route
+ * (`routes` names it; a deleted route is left out).
  */
-export function exportPlanCsv(workouts: Pick<PlannedWorkout, keyof WorkoutDraft>[]): string {
+export function exportPlanCsv(workouts: Pick<PlannedWorkout, keyof WorkoutDraft>[], routes?: RouteLookup): string {
   const withSteps = workouts.some((w) => w.steps?.length);
   const withStatus = workouts.some((w) => w.status);
+  const withRoute = workouts.some((w) => routeOf(w, routes));
   const lines = [...workouts]
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((w) => {
@@ -314,27 +329,40 @@ export function exportPlanCsv(workouts: Pick<PlannedWorkout, keyof WorkoutDraft>
       ];
       if (withSteps) fields.push(w.steps?.length ? stepsToText(w.steps) : '');
       if (withStatus) fields.push(w.status ?? '');
+      if (withRoute) {
+        const route = routeOf(w, routes);
+        fields.push(route ? routeName(route) : '');
+      }
       return fields.map(csvField).join(',');
     });
-  const header = [CSV_HEADER, ...(withSteps ? ['steps'] : []), ...(withStatus ? ['status'] : [])].join(',');
+  const header = [CSV_HEADER, ...(withSteps ? ['steps'] : []), ...(withStatus ? ['status'] : []), ...(withRoute ? ['route'] : [])].join(',');
   return [header, ...lines].join('\n') + '\n';
 }
 
-/** The app's own JSON format (read back by parsePlanJson). */
-export function exportPlanJson(plan: Pick<TrainingPlan, 'name' | 'goal' | 'raceDate'>, workouts: Pick<PlannedWorkout, keyof WorkoutDraft>[]): string {
+/** The app's own JSON format (read back by parsePlanJson). `routes` names the linked routes. */
+export function exportPlanJson(
+  plan: Pick<TrainingPlan, 'name' | 'goal' | 'raceDate'>,
+  workouts: Pick<PlannedWorkout, keyof WorkoutDraft>[],
+  routes?: RouteLookup,
+): string {
   const items = [...workouts]
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((w) => ({
-      date: w.date,
-      kind: w.kind,
-      title: w.title,
-      ...(w.distance ? { distanceKm: Math.round(w.distance) / 1000 } : {}),
-      ...(w.duration ? { duration: mmss(w.duration) } : {}),
-      ...(w.pace ? { pace: mmss(w.pace) } : {}),
-      ...(w.description ? { description: w.description } : {}),
-      ...(w.steps?.length ? { steps: stripStepIds(w.steps) } : {}),
-      ...(w.status ? { status: w.status } : {}),
-    }));
+    .map((w) => {
+      const route = routeOf(w, routes);
+      return {
+        date: w.date,
+        kind: w.kind,
+        title: w.title,
+        ...(w.distance ? { distanceKm: Math.round(w.distance) / 1000 } : {}),
+        ...(w.duration ? { duration: mmss(w.duration) } : {}),
+        ...(w.pace ? { pace: mmss(w.pace) } : {}),
+        ...(w.description ? { description: w.description } : {}),
+        ...(w.steps?.length ? { steps: stripStepIds(w.steps) } : {}),
+        ...(w.status ? { status: w.status } : {}),
+        ...(w.routeId ? { routeId: w.routeId } : {}),
+        ...(route ? { route: routeName(route) } : {}),
+      };
+    });
   return JSON.stringify({ format: 'lapwing-plan', version: 1, name: plan.name, goal: plan.goal, ...(plan.raceDate ? { raceDate: plan.raceDate } : {}), workouts: items }, null, 2) + '\n';
 }
 

@@ -421,6 +421,22 @@
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
+/* Linked to a saved route: a small icon after the kind. */
+.trn-wo-route {
+  display: inline-flex;
+  margin-left: 5px;
+  vertical-align: -2px;
+  color: var(--accent);
+}
+.trn-wo-route svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .trn-wo-title {
   font-weight: 700;
   line-height: 1.25;
@@ -964,6 +980,20 @@
 }
 .trn-export-count {
   margin: 0;
+}
+.trn-route-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.trn-route-row select {
+  flex: 1;
+}
+.trn-route-open {
+  flex: none;
+}
+.trn-route-open[hidden] {
+  display: none;
 }
 .trn-wexport {
   display: flex;

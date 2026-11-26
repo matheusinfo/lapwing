@@ -12,6 +12,7 @@ import { isRunning } from '../training/export';
 import { warningText } from '../gear/warnings';
 import { t as tt } from '../training/i18n';
 import type { WorkoutResult } from '../training/matching';
+import { routeHref, routeOf, routeText, type RouteLookup } from '../training/route-link';
 import { durationText, stepKindLabel, targetText as stepTarget } from '../training/structure';
 import type { PlannedWorkout, SimpleStep, WorkoutStep } from '../training/types';
 import { esc, kindLabel, runText, statusBadge, structureBars, targetText, workoutTitle } from '../training/view';
@@ -24,6 +25,7 @@ const ICONS = {
   download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
   arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
 };
 const icon = (name: keyof typeof ICONS) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -97,7 +99,16 @@ function stepsList(steps: WorkoutStep[]): string {
   return `<ol class="tdy-steps" aria-label="${t('steps')}">${items}</ol>`;
 }
 
-function workoutBlock(r: WorkoutResult): string {
+/** "Open route · Lake loop · 10.20 km": the workout's saved route in the route editor. */
+function routeLink(w: PlannedWorkout, routes: RouteLookup | undefined): string {
+  const route = routeOf(w, routes);
+  if (!route) return '';
+  return `
+    <a class="tdy-route" href="${esc(routeHref(route.id))}">${icon('route')}<span><strong>${tt('openRoute')}</strong>
+      <span class="tdy-route-name">· ${esc(routeText(route))}</span></span></a>`;
+}
+
+function workoutBlock(r: WorkoutResult, routes?: RouteLookup): string {
   const w = r.workout;
   if (w.kind === 'rest') {
     return `
@@ -126,6 +137,7 @@ function workoutBlock(r: WorkoutResult): string {
       </div>
       <h3 class="tdy-wo-title">${esc(workoutTitle(w))}</h3>
       ${target ? `<p class="tdy-wo-target">${esc(target)}</p>` : ''}
+      ${routeLink(w, routes)}
       ${w.steps?.length ? `<div class="tdy-bars">${structureBars(w.steps)}</div>${stepsList(w.steps)}` : ''}
       ${w.description ? `<p class="tdy-desc">${esc(w.description)}</p>` : ''}
       ${actions.length ? `<div class="tdy-actions">${actions.join('')}</div>` : ''}
@@ -141,15 +153,20 @@ function weekStats(p: PlanDay): string {
     </dl>`;
 }
 
-function upcomingList(list: PlannedWorkout[], today: string): string {
+function upcomingList(list: PlannedWorkout[], today: string, routes?: RouteLookup): string {
   if (!list.length) return `<p class="muted tdy-small">${t('upcomingEmpty')}</p>`;
   const items = list
     .map((w) => {
       const target = targetText(w);
+      const route = routeOf(w, routes);
+      const label = route ? esc(`${tt('openRoute')}: ${routeText(route)}`) : '';
       return `
         <li class="trn-kind-${w.kind}">
           <span class="tdy-up-day">${esc(dayLabel(w.date, today))}</span>
-          <span class="tdy-up-name">${esc(workoutTitle(w))}</span>
+          <span class="tdy-up-main">
+            <span class="tdy-up-name">${esc(workoutTitle(w))}</span>
+            ${route ? `<a class="tdy-up-route" href="${esc(routeHref(route.id))}" title="${label}" aria-label="${label}">${icon('route')}</a>` : ''}
+          </span>
           ${target ? `<span class="tdy-up-target muted">${esc(target)}</span>` : ''}
         </li>`;
     })
@@ -157,7 +174,7 @@ function upcomingList(list: PlannedWorkout[], today: string): string {
   return `<ul class="tdy-upcoming">${items}</ul>`;
 }
 
-export function workoutCard(p: PlanDay | undefined, today: string): string {
+export function workoutCard(p: PlanDay | undefined, today: string, routes?: RouteLookup): string {
   if (!p) {
     return `
       <section class="card tdy-main" aria-labelledby="tdy-workout-title">
@@ -167,7 +184,7 @@ export function workoutCard(p: PlanDay | undefined, today: string): string {
       </section>`;
   }
   const body = p.today.length
-    ? p.today.map(workoutBlock).join('')
+    ? p.today.map((r) => workoutBlock(r, routes)).join('')
     : `<p class="tdy-nothing">${t('nothingToday')}</p>`;
   return `
     <section class="card tdy-main" aria-labelledby="tdy-workout-title">
@@ -178,7 +195,7 @@ export function workoutCard(p: PlanDay | undefined, today: string): string {
       ${body}
       ${weekStats(p)}
       <h3 class="tdy-subtitle">${t('upcomingTitle')}</h3>
-      ${upcomingList(p.upcoming, today)}
+      ${upcomingList(p.upcoming, today, routes)}
       <a class="tdy-more" href="#/training">${t('openTraining')}${icon('arrow')}</a>
     </section>`;
 }

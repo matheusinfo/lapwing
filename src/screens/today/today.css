@@ -111,6 +111,26 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.tdy-root .tdy-route {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  max-width: 100%;
+  font-size: 14px;
+  text-decoration: none;
+}
+.tdy-root .tdy-route:hover strong {
+  text-decoration: underline;
+}
+.tdy-root .tdy-route > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tdy-root .tdy-route-name {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .tdy-root .tdy-bars .trn-bars {
   height: 28px;
   margin-top: 4px;
@@ -230,6 +250,19 @@
 .tdy-root .tdy-up-day::first-letter {
   text-transform: uppercase;
 }
+.tdy-root .tdy-up-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.tdy-root .tdy-up-route {
+  display: inline-flex;
+  flex: none;
+}
+.tdy-root .tdy-up-main .tdy-up-name {
+  min-width: 0;
+}
 .tdy-root .tdy-up-name {
   font-weight: 600;
   overflow: hidden;
@@ -255,6 +288,8 @@
   text-decoration: underline;
 }
 .tdy-root .tdy-more svg,
+.tdy-root .tdy-route svg,
+.tdy-root .tdy-up-route svg,
 .tdy-root .btn svg {
   width: 16px;
   height: 16px;

@@ -129,6 +129,12 @@ const en = {
   linkNone: 'None (don’t match a run)',
   linkCurrent: 'Currently matched: {run}',
   noRunsThatDay: 'No runs imported within a week of this date.',
+  fRoute: 'Route',
+  routeNone: 'None',
+  routeDeleted: 'Deleted route',
+  routeNoSaved: 'No saved routes yet: draw one in Routes.',
+  openRoute: 'Open route',
+  routeLabel: 'Route: {route}',
   dragRunHint: 'Drag onto a workout to link this run to it',
   runLinked: 'Run linked to “{workout}” ({date}).',
   undoManualDone: 'Unmark as done (back to automatic)',
@@ -331,6 +337,7 @@ const en = {
   exportFitHint: 'FIT: copy to the GARMIN/NewFiles folder of your watch. TCX: import into Garmin Connect. ICS: add to a calendar.',
   icsTarget: 'Target: {value}',
   icsSteps: 'Structure: {value}',
+  icsRoute: 'Route: {value}',
   icsRestDay: 'Rest day',
 };
 
@@ -465,6 +472,12 @@ const ptBR: Record<Key, string> = {
   linkNone: 'Nenhuma (não vincular corrida)',
   linkCurrent: 'Vinculada agora: {run}',
   noRunsThatDay: 'Nenhuma corrida importada até 7 dias antes ou depois desta data.',
+  fRoute: 'Rota',
+  routeNone: 'Nenhuma',
+  routeDeleted: 'Rota excluída',
+  routeNoSaved: 'Nenhuma rota salva ainda: desenhe uma em Rotas.',
+  openRoute: 'Abrir rota',
+  routeLabel: 'Rota: {route}',
   dragRunHint: 'Arraste até um treino para vincular esta corrida a ele',
   runLinked: 'Corrida vinculada a “{workout}” ({date}).',
   undoManualDone: 'Desmarcar como feito (volta para automático)',
@@ -667,6 +680,7 @@ const ptBR: Record<Key, string> = {
   exportFitHint: 'FIT: copie para a pasta GARMIN/NewFiles do relógio. TCX: importe no Garmin Connect. ICS: adicione a um calendário.',
   icsTarget: 'Meta: {value}',
   icsSteps: 'Estrutura: {value}',
+  icsRoute: 'Rota: {value}',
   icsRestDay: 'Dia de descanso',
 };
 

@@ -6,6 +6,7 @@ import { addDays, dateToMs, localDateOf, weekStart } from './dates';
 import { t } from './i18n';
 import { canHoldRun, canToggleDone, manualDoneDistance, plannedDistance, type MatchResult, type WorkoutResult } from './matching';
 import type { PlanProgress, WeekVolume } from './progress';
+import { routeOf, routeText, type RouteLookup } from './route-link';
 import { isMovable } from './shift';
 import { estimateStep, flattenSteps, OPEN_STEP_SECONDS, stepKindLabel, stepsSummary, stepText } from './structure';
 import { PLAN_GOALS, WORKOUT_KINDS, type PlannedWorkout, type TrainingPlan, type WorkoutKind, type WorkoutStatus, type WorkoutStep } from './types';
@@ -27,6 +28,7 @@ const ICONS = {
   flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
   reopen: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
   shift: '<path d="M3 12h13"/><path d="m12 7 5 5-5 5"/><path d="M21 5v14"/>',
+  route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
 };
 export const icon = (name: keyof typeof ICONS) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -256,6 +258,8 @@ export interface WeekData {
   deload: boolean[];
   /** Completed plan: shown for reference only (no adding, linking or marking). */
   readOnly?: boolean;
+  /** Saved routes, to mark workouts linked to one. */
+  routes?: RouteLookup;
 }
 
 /** One-tap toggle for a workout done without an imported run (treadmill, strength…). */
@@ -270,7 +274,15 @@ function doneToggle(r: WorkoutResult, today: string): string {
 const runAttrs = (a: Activity, readOnly: boolean) =>
   readOnly ? '' : ` draggable="true" data-run="${esc(a.id)}" title="${esc(t('dragRunHint'))}"`;
 
-function workoutChip(r: WorkoutResult, today: string, readOnly: boolean): string {
+/** A small route icon after the kind (the workout's dialog names the route and links to it). */
+function routeMarker(w: PlannedWorkout, routes: RouteLookup | undefined): string {
+  const route = routeOf(w, routes);
+  if (!route) return '';
+  const label = esc(t('routeLabel', { route: routeText(route) }));
+  return `<span class="trn-wo-route" title="${label}">${icon('route')}<span class="trn-sr-only">${label}</span></span>`;
+}
+
+function workoutChip(r: WorkoutResult, today: string, readOnly: boolean, routes?: RouteLookup): string {
   const w = r.workout;
   const target = targetText(w);
   const run = r.activity
@@ -282,7 +294,7 @@ function workoutChip(r: WorkoutResult, today: string, readOnly: boolean): string
   return `
     <div class="trn-wo trn-kind-${w.kind} trn-st-${r.status}"${drop}${move}>
       <button class="trn-wo-main" type="button" data-action="edit-workout" data-id="${esc(w.id)}" title="${t(readOnly ? 'viewWorkout' : 'editWorkout')}">
-        <span class="trn-wo-kind">${kindLabel(w.kind)}</span>
+        <span class="trn-wo-kind">${kindLabel(w.kind)}${routeMarker(w, routes)}</span>
         <span class="trn-wo-title">${esc(workoutTitle(w))}</span>
         ${target ? `<span class="trn-wo-target">${esc(target)}</span>` : ''}
         ${w.steps?.length ? structureBars(w.steps) : ''}
@@ -339,7 +351,7 @@ export function weekCard(d: WeekData): string {
           <span class="trn-day-num">${esc(shortDate(date))}</span>
           ${readOnly ? '' : `<button class="trn-day-add" type="button" data-action="add-workout" data-date="${date}" title="${esc(t('addOnDay', { date: longDate }))}" aria-label="${esc(t('addOnDay', { date: longDate }))}">${icon('plus')}</button>`}
         </div>
-        ${results.map((r) => workoutChip(r, d.today, readOnly)).join('')}
+        ${results.map((r) => workoutChip(r, d.today, readOnly, d.routes)).join('')}
         ${extraHtml}
       </div>`);
   }

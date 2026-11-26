@@ -1,17 +1,18 @@
 import '../training/training.css';
 import './today.css';
 import type { ScreenMount } from '../../app/screen';
-import { getAll, getSettings, listActivities, onDataChange } from '../../data/db';
+import { get, getAll, getSettings, listActivities, onDataChange } from '../../data/db';
 import { retireWarnings } from '../../data/shoes';
-import { DEFAULT_SETTINGS, type Activity, type AthleteSettings, type Shoe } from '../../data/types';
+import { DEFAULT_SETTINGS, type Activity, type AthleteSettings, type SavedRoute, type Shoe } from '../../data/types';
 import { onLangChange } from '../../i18n';
 import type { Goal } from '../insights/goals';
 import { loadActivePlan } from '../training/active-plan';
 import { todayDate } from '../training/dates';
 import { downloadFile, exportWorkoutFit, fileSlug } from '../training/export';
+import { routeLookup, type RouteLookup } from '../training/route-link';
 import type { PlannedWorkout, TrainingPlan } from '../training/types';
 import { workoutTitle } from '../training/view';
-import { goalsToday, lastRun, planDay, readiness } from './calc';
+import { goalsToday, lastRun, planDay, readiness, routeIdsAhead } from './calc';
 import { t } from './i18n';
 import { goalsCard, header, lastRunCard, readinessCard, shoesCard, welcome, workoutCard } from './view';
 
@@ -29,6 +30,9 @@ export const mount: ScreenMount = (root) => {
   let workouts: PlannedWorkout[] = [];
   let goals: Goal[] = [];
   let shoes: Shoe[] = [];
+  /** Saved routes of the workouts ahead (only those: Today reads them by id). */
+  let routes: RouteLookup = new Map();
+  let routesLoadId = 0;
   let loaded = false;
   let failed = false;
   let disposed = false;
@@ -53,6 +57,8 @@ export const mount: ScreenMount = (root) => {
       if (disposed || id !== loadId) return;
       [activities, settings, plans, workouts, goals, shoes] = [a, s, p, w, g, sh];
       failed = false;
+      await loadRoutes();
+      if (disposed || id !== loadId) return;
     } catch (err) {
       console.error('Today: could not load data', err);
       if (disposed || id !== loadId) return;
@@ -60,6 +66,28 @@ export const mount: ScreenMount = (root) => {
     }
     loaded = true;
     render();
+  }
+
+  /**
+   * Reads the saved routes of the workouts ahead, by id (never the whole
+   * store). Optional: a failure only hides the route links. Returns whether
+   * this was the latest read.
+   */
+  async function loadRoutes(): Promise<boolean> {
+    const id = ++routesLoadId;
+    const ids = routeIdsAhead(workouts, todayDate());
+    let found: RouteLookup = new Map();
+    if (ids.length) {
+      try {
+        const list = await Promise.all(ids.map((routeId) => get<SavedRoute>('routes', routeId)));
+        found = routeLookup(list.filter((r): r is SavedRoute => !!r));
+      } catch (err) {
+        console.warn('Today: could not load saved routes', err);
+      }
+    }
+    if (disposed || id !== routesLoadId) return false;
+    routes = found;
+    return true;
   }
 
   function render(): void {
@@ -80,7 +108,7 @@ export const mount: ScreenMount = (root) => {
       <div class="page tdy-page">
         ${header(now, plan)}
         <div class="tdy-grid">
-          ${workoutCard(plan, today)}
+          ${workoutCard(plan, today, routes)}
           <div class="tdy-side">
             ${readinessCard(readiness(activities, settings, now))}
             ${goalsCard(goalsToday(goals, activities, now))}
@@ -106,6 +134,12 @@ export const mount: ScreenMount = (root) => {
   }, DAY_CHECK_MS);
   const stopData = onDataChange((store) => {
     if (STORES.has(store)) void load();
+    // A route renamed or deleted: only the route links change.
+    else if (store === 'routes' && loaded && !failed) {
+      void loadRoutes().then((latest) => {
+        if (latest) render();
+      });
+    }
   });
   const stopLang = onLangChange(render);
 

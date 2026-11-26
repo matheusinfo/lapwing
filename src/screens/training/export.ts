@@ -8,6 +8,7 @@
 import { encodeWorkoutFit } from './fit';
 import { addDays } from './dates';
 import { t } from './i18n';
+import { routeOf, routeText, type RouteLookup } from './route-link';
 import { paceRange, simpleStep, stepKindLabel, stepsSummary } from './structure';
 import type { PlannedWorkout, SimpleStep, TrainingPlan, WorkoutKind, WorkoutStep } from './types';
 import { kindLabel, targetText, workoutTitle } from './view';
@@ -16,7 +17,7 @@ import { kindLabel, targetText, workoutTitle } from './view';
 export const RUNNING_KINDS: WorkoutKind[] = ['easy', 'long', 'tempo', 'intervals', 'recovery', 'race'];
 export const isRunning = (w: Pick<PlannedWorkout, 'kind'>) => RUNNING_KINDS.includes(w.kind);
 
-type ExportWorkout = Pick<PlannedWorkout, 'id' | 'date' | 'kind' | 'title' | 'distance' | 'duration' | 'pace' | 'description' | 'steps'>;
+type ExportWorkout = Pick<PlannedWorkout, 'id' | 'date' | 'kind' | 'title' | 'distance' | 'duration' | 'pace' | 'description' | 'steps' | 'routeId'>;
 
 // ---- Files ----
 
@@ -64,12 +65,17 @@ export function effectiveSteps(w: Pick<PlannedWorkout, 'distance' | 'duration' |
   return [simpleStep('active', duration, w.pace ? paceRange(w.pace, 10) : undefined)];
 }
 
-/** Description text: targets, structure and the workout's own description. */
-export function workoutDetails(w: ExportWorkout): string {
+/**
+ * Description text: targets, structure, the saved route (name and distance:
+ * its id means nothing outside this app) and the workout's own description.
+ */
+export function workoutDetails(w: ExportWorkout, routes?: RouteLookup): string {
   const lines: string[] = [];
   const target = targetText(w);
   if (target) lines.push(t('icsTarget', { value: target }));
   if (w.steps?.length) lines.push(t('icsSteps', { value: stepsSummary(w.steps) }));
+  const route = routeOf(w, routes);
+  if (route) lines.push(t('icsRoute', { value: routeText(route) }));
   if (w.description) lines.push(w.description);
   return lines.join('\n');
 }
@@ -107,11 +113,13 @@ export function foldLine(line: string): string {
 const icsDate = (d: string) => d.replace(/-/g, '');
 const icsStamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
-export function exportIcs(
-  calendarName: string,
-  workouts: ExportWorkout[],
-  opts: { now?: number } = {},
-): string {
+export interface IcsOptions {
+  now?: number;
+  /** Saved routes, to name the route of each workout. */
+  routes?: RouteLookup;
+}
+
+export function exportIcs(calendarName: string, workouts: ExportWorkout[], opts: IcsOptions = {}): string {
   const stamp = icsStamp(opts.now ?? Date.now());
   const lines = [
     'BEGIN:VCALENDAR',
@@ -123,7 +131,7 @@ export function exportIcs(
   ];
   for (const w of workouts) {
     const summary = w.kind === 'rest' && !w.title ? t('icsRestDay') : workoutTitle(w);
-    const details = workoutDetails(w);
+    const details = workoutDetails(w, opts.routes);
     lines.push(
       'BEGIN:VEVENT',
       `UID:${w.id.replace(/[^\w.-]/g, '')}@lapwing`,
@@ -141,7 +149,7 @@ export function exportIcs(
   return lines.map(foldLine).join('\r\n') + '\r\n';
 }
 
-export const exportPlanIcs = (plan: Pick<TrainingPlan, 'name'>, workouts: ExportWorkout[], opts: { now?: number } = {}) =>
+export const exportPlanIcs = (plan: Pick<TrainingPlan, 'name'>, workouts: ExportWorkout[], opts: IcsOptions = {}) =>
   exportIcs(plan.name, workouts, opts);
 
 // ---- Garmin TCX workouts ----
@@ -217,14 +225,14 @@ function tcxSteps(steps: WorkoutStep[]): string[] {
  * TCX workouts file. With `schedule`, each workout gets <ScheduledOn> with its
  * date. Names are unique and at most 15 characters, as the schema requires.
  */
-export function exportTcx(workouts: ExportWorkout[], opts: { schedule?: boolean } = {}): string {
+export function exportTcx(workouts: ExportWorkout[], opts: { schedule?: boolean; routes?: RouteLookup } = {}): string {
   const used = new Set<string>();
   const items = workouts.filter(isRunning).map((w) => {
     const base = opts.schedule ? `${w.date.slice(5)} ${workoutTitle(w)}` : workoutTitle(w);
     let name = tcxName(base);
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${tcxName(base, 15 - String(n).length - 1)} ${n}`;
     used.add(name.toLowerCase());
-    const notes = workoutDetails(w);
+    const notes = workoutDetails(w, opts.routes);
     return [
       '    <Workout Sport="Running">',
       `      <Name>${xml(name)}</Name>`,
