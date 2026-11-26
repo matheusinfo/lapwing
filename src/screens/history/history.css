@@ -711,3 +711,18 @@
     text-align: right;
   }
 }
+
+/* Narrowest phones: four figures per line would cut "18.02 km" or "6:25 /km". */
+@media (max-width: 359px) {
+  .his-root .his-table tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .his-root .his-table td.his-col-name,
+  .his-root .his-table td.his-col-date {
+    grid-column: 1 / 3;
+  }
+  .his-root .his-table td.his-col-actions,
+  .his-root .his-table td.his-col-type {
+    grid-column: 3;
+  }
+}
