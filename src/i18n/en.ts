@@ -90,6 +90,9 @@ export const en = {
   profileLoss: 'Elevation loss',
   profileRange: 'Lowest and highest elevation',
   profileGrade: 'Grade',
+  dbBlocked: 'Lapwing was updated. Close or reload the other Lapwing tabs to continue.',
+  dbReplaced: 'Lapwing was updated in another tab. Reload this one to keep using it.',
+  dbReload: 'Reload',
 };
 
 export type MessageKey = keyof typeof en;

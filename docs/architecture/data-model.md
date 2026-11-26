@@ -24,6 +24,7 @@
 - Nome: `lapwing` (`DB_NAME`). Antigo: `route-maker` (copiado uma vez, ver [storage-and-migration.md](storage-and-migration.md)).
 - `DB_VERSION = 3` (a 3 criou a store `routes`); exportado também como `SCHEMA_VERSION` (gravado em backups como `dbVersion`).
 - Todas as stores usam `keyPath: 'id'`, sem índices.
+- Abas em versões diferentes: se outra aba ainda tem o banco aberto numa versão menor, o `open` fica bloqueado (`onblocked`) até ela fechar; `onDbState` avisa `blocked` e depois `ready`, e o shell mostra um aviso (`src/app/db-notice.ts`). Cada conexão aberta fecha sozinha quando uma versão maior é aberta em outra aba (`onversionchange`), zera a conexão em cache e avisa `replaced` (o aviso pede para recarregar; em segundo plano, recarrega).
 - Upgrade (`onupgradeneeded`): cria toda store de `STORES` que ainda não existe. Não há migração de registros entre versões. Para adicionar uma store: inclua em `StoreName` e `STORES` e incremente `DB_VERSION`; ela entra sozinha em backups e na sincronização, mas o servidor (`STORES` em `sync/server.py`) precisa aceitá-la (ver [sync.md](../features/settings/sync.md#tipos-de-dado-novos-e-aparelhos-desatualizados)).
 
 | Store | Registro | Dono do formato |

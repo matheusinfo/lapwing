@@ -3,6 +3,7 @@ import './style.css';
 import './app/legacy-storage';
 import { currentPath, DEFAULT_PATH, matchRoute, navigate, NAV_ITEMS, type RouteDef } from './app/router';
 import { getLang, onLangChange, setLang, t, translateDom, type Lang } from './i18n';
+import { startDbNotice } from './app/db-notice';
 import { startPwa } from './pwa';
 import { dismissConfirms } from './ui/confirm';
 import { getThemePref, onThemeChange, onThemePrefChange, setThemePref, THEME_PREFS, type ThemePref } from './ui/theme';
@@ -95,6 +96,9 @@ async function show(): Promise<void> {
     if (id === loadId) root.innerHTML = `<p class="screen-message">${t('screenError')}</p>`;
   }
 }
+
+// Before any screen opens the database: tell the user when another tab holds it up.
+startDbNotice();
 
 renderNav();
 window.addEventListener('hashchange', () => void show());

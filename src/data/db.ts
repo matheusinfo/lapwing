@@ -26,17 +26,50 @@ export const STORES: StoreName[] = ['activities', 'tracks', 'plans', 'workouts',
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
+/**
+ * Connection state, for the shell to tell the user:
+ * - `blocked`: another tab still has an older version of the database open, so
+ *   the upgrade (and every read and write here) waits until that tab closes or reloads;
+ * - `ready`: the wait is over;
+ * - `replaced`: a newer version was opened in another tab; this page closed its
+ *   connection so that one can upgrade, and must reload to keep working.
+ */
+export type DbState = 'blocked' | 'ready' | 'replaced';
+const stateListeners = new Set<(state: DbState) => void>();
+
+export function onDbState(fn: (state: DbState) => void): () => void {
+  stateListeners.add(fn);
+  return () => stateListeners.delete(fn);
+}
+
+const emitState = (state: DbState) => stateListeners.forEach((fn) => fn(state));
+
 function openCurrent(): Promise<{ db: IDBDatabase; created: boolean }> {
   return new Promise((resolve, reject) => {
     let created = false;
+    let blocked = false;
     const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onblocked = () => {
+      blocked = true;
+      emitState('blocked');
+    };
     req.onupgradeneeded = (e) => {
       created = e.oldVersion === 0;
       for (const name of STORES) {
         if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' });
       }
     };
-    req.onsuccess = () => resolve({ db: req.result, created });
+    req.onsuccess = () => {
+      const db = req.result;
+      // Never hold up a newer version opened in another tab (old builds did, and blocked it).
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+        emitState('replaced');
+      };
+      if (blocked) emitState('ready');
+      resolve({ db, created });
+    };
     req.onerror = () => reject(req.error);
   });
 }

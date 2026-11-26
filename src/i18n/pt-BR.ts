@@ -92,4 +92,7 @@ export const ptBR: Record<MessageKey, string> = {
   profileLoss: 'Perda de elevação',
   profileRange: 'Elevação mínima e máxima',
   profileGrade: 'Inclinação',
+  dbBlocked: 'O Lapwing foi atualizado. Feche ou recarregue as outras abas do Lapwing para continuar.',
+  dbReplaced: 'O Lapwing foi atualizado em outra aba. Recarregue esta para continuar usando.',
+  dbReload: 'Recarregar',
 };

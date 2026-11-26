@@ -93,6 +93,9 @@ Com várias abas ou janelas do Lapwing abertas:
 - Uma aba **aberta depois** da versão nova já vem nela, e a versão nova passa a valer para o app sem aviso nessa aba.
 - As abas **antigas** continuam na versão anterior, funcionando (inclusive telas ainda não abertas), e mostram o aviso. A que estiver em **Hoje** se atualiza sozinha pela regra acima.
 - Tocar em **Atualizar** numa aba não recarrega as outras.
+- Quando a versão nova muda o formato do banco de dados do navegador, as duas versões não podem usá-lo ao mesmo tempo:
+  - a aba **nova** mostra **O Lapwing foi atualizado. Feche ou recarregue as outras abas do Lapwing para continuar.** e espera (nada é gravado enquanto isso); assim que as abas antigas fecham ou recarregam, o aviso some e a tela carrega;
+  - uma aba antiga que já tenha esse cuidado larga o banco para a nova e mostra **O Lapwing foi atualizado em outra aba** com **Recarregar**; se estiver em segundo plano, recarrega sozinha. Abas de versões anteriores a este aviso não fazem isso: feche ou recarregue-as.
 
 ## Problemas comuns
 
