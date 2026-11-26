@@ -215,7 +215,17 @@ export const mount: ScreenMount = (root) => {
 
   // ---- Rendering ----
 
+  /** Rebuilds the whole screen, keeping the reader's scroll position (language change, new data). */
   function renderAll(): void {
+    // `root` is the scroller. Creating the charts forces a layout while the
+    // sections below them are still empty, so the browser would clamp the
+    // position to that short page.
+    const { scrollTop } = root;
+    buildAll();
+    root.scrollTop = scrollTop;
+  }
+
+  function buildAll(): void {
     destroyCharts();
     effortsJob?.abort();
     effortsJob = null;
@@ -868,7 +878,10 @@ export const mount: ScreenMount = (root) => {
     if (store === 'activities' || store === 'settings') void reload();
     else if (store === 'plans' || store === 'workouts' || store === 'shoes') void reloadExtras();
   });
-  const stopLang = onLangChange(() => renderAll());
+  const stopLang = onLangChange(() => {
+    flushPending(); // Typed filter values must survive the rebuilt panel.
+    renderAll();
+  });
 
   renderAll();
   void reload();

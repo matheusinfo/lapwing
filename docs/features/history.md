@@ -57,6 +57,7 @@ Os filtros ligados aparecem como etiquetas em **Filtros ativos** (por exemplo �
 - **Os filtros valem dentro do período escolhido.** Para filtrar em todas as corridas, escolha **Tudo**.
 - **Dados que faltam.** Uma corrida sem FC (ou sem horário, ou sem elevação) só some da lista quando o filtro daquele dado está ligado.
 - **Mín. e Máx. invertidos** funcionam do mesmo jeito (útil no pace, em que “menor” é mais rápido).
+- **Trocar o idioma** traduz a tela sem tirar você do lugar: a rolagem, o painel de filtros aberto e o que você digitou nos filtros continuam.
 - **Endereço compartilhável.** O período e os filtros ficam no endereço da página. Salve como favorito para voltar à mesma visão. O link só mostra corridas que estão no navegador de quem abre.
 - **Comparar.** Com uma corrida marcada aparece **Selecione mais uma corrida para comparar.**; com mais de duas, **Selecione exatamente 2 corridas para comparar.** **Limpar seleção** desmarca tudo.
 - **Excluir.** O ícone de lixeira de cada linha pede confirmação (**Excluir corrida**) e não pode ser desfeito.

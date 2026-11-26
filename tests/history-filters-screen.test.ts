@@ -20,7 +20,13 @@ vi.mock('../src/data/db', () => ({
   },
 }));
 vi.mock('../src/screens/history/charts', () => {
-  const chart = () => ({ destroy() {} });
+  // A real chart forces a layout while the page is still half built, and the
+  // browser clamps the screen's scroll position to that short page.
+  const chart = (canvas: HTMLCanvasElement) => {
+    const screen = canvas.closest<HTMLElement>('.his-root');
+    if (screen) screen.scrollTop = 0;
+    return { destroy() {} };
+  };
   return { weeklyVolumeChart: chart, paceTrendChart: chart, fitnessChart: chart };
 });
 vi.mock('../src/ui/toast', () => ({ showToast: () => {} }));
@@ -285,5 +291,31 @@ describe('run comparison selection', () => {
     expect(root.querySelector('[data-compare]')).toBeNull();
     expect($('#his-compare-bar').textContent).toContain('1 selected');
     expect($<HTMLInputElement>('[data-select="long"]').checked).toBe(true);
+  });
+});
+
+describe('language change', () => {
+  it('keeps the scroll position, the open panel and typed filter values', async () => {
+    await open();
+    let scrollTop = 0;
+    Object.defineProperty(root, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (v: number) => (scrollTop = v),
+    });
+    click('#his-filter-toggle');
+    root.scrollTop = 900;
+    type('#his-f-distance-min', '15'); // still waiting for the debounce
+    try {
+      setLang('pt-BR');
+      expect($('#his-filter-toggle').textContent).toContain('Filtros');
+      expect(root.scrollTop).toBe(900);
+      expect($('#his-filter-panel').hidden).toBe(false);
+      expect($('#his-filter-toggle').getAttribute('aria-expanded')).toBe('true');
+      expect($<HTMLInputElement>('#his-f-distance-min').value).toBe('15');
+      expect(rowIds()).toEqual(['long']);
+    } finally {
+      setLang('en');
+    }
   });
 });
