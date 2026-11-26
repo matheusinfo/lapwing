@@ -146,12 +146,33 @@ export function setOpenRouteId(id: string | null, storage: Storage | null = defa
  * be stored stays where it is (tried again next time); an empty one (no name,
  * no waypoints) or one the editor couldn't open anyway is just removed.
  * Returns the saved route's id, or null when there was nothing to move.
+ *
+ * Windows opening at the same moment take turns (Web Locks), and a draft
+ * identical to a saved route (e.g. the same old backup restored twice) reuses
+ * that route instead of making a copy.
  */
 export async function migrateLegacyDraft(
   storage: Storage | null = defaultStorage(),
   now: () => number = Date.now,
 ): Promise<string | null> {
   if (!storage) return null;
+  try {
+    if (storage.getItem(LEGACY_ROUTE_KEY) === null && storage.getItem(LEGACY_NAME_KEY) === null) return null;
+  } catch {
+    return null;
+  }
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks?.request) return migrateDraft(storage, now);
+  return locks.request('lapwing:route-migration', () => migrateDraft(storage, now));
+}
+
+/** Same JSON: the same name and geometry. */
+const sameRoute = (r: SavedRoute, name: string, waypoints: LngLat[], segments: Segment[]) =>
+  r.name === name &&
+  JSON.stringify(r.waypoints) === JSON.stringify(waypoints) &&
+  JSON.stringify(r.segments) === JSON.stringify(segments);
+
+async function migrateDraft(storage: Storage, now: () => number): Promise<string | null> {
   let rawRoute: string | null;
   let rawName: string | null;
   try {
@@ -193,6 +214,16 @@ export async function migrateLegacyDraft(
   }
 
   let id: string;
+  try {
+    const twin = (await listRoutes()).find((r) => sameRoute(r, name, geometry.waypoints, geometry.segments));
+    if (twin) {
+      if (!getOpenRouteId(storage)) setOpenRouteId(twin.id, storage);
+      forget();
+      return twin.id;
+    }
+  } catch {
+    // Can't read the saved routes: go on, the id below still avoids copies on retries.
+  }
   try {
     id = storage.getItem(MIGRATION_ID_KEY) || newId();
     storage.setItem(MIGRATION_ID_KEY, id);

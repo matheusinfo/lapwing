@@ -167,6 +167,34 @@ describe('migrateLegacyDraft', () => {
     expect(mem.routes.get(id!)).toMatchObject({ name: '', waypoints: [A] });
     expect(getOpenRouteId()).toBe('current');
   });
+
+  it('reuses an identical saved route instead of copying it (the same old backup restored twice)', async () => {
+    putDraft(DRAFT, 'Volta do Ingá');
+    const first = await migrateLegacyDraft(localStorage);
+    putDraft(DRAFT, 'Volta do Ingá');
+    expect(await migrateLegacyDraft(localStorage)).toBe(first);
+    expect(mem.routes.size).toBe(1);
+    expect(localStorage.getItem('lapwing:route')).toBeNull();
+  });
+
+  it('lets windows opening at once take turns, so the draft is moved once', async () => {
+    // A minimal Web Locks stand-in: one holder at a time, in order.
+    let tail: Promise<unknown> = Promise.resolve();
+    const request = (_name: string, fn: () => Promise<unknown>) => {
+      const run = tail.then(fn);
+      tail = run.catch(() => {});
+      return run;
+    };
+    vi.stubGlobal('navigator', { ...navigator, locks: { request } });
+    try {
+      putDraft(DRAFT, 'Volta do Ingá');
+      const ids = await Promise.all([migrateLegacyDraft(localStorage), migrateLegacyDraft(localStorage)]);
+      expect(mem.routes.size).toBe(1);
+      expect(ids.filter(Boolean)).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('OpenRoute', () => {
