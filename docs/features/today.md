@@ -2,7 +2,7 @@
 # Hoje — o resumo do seu dia
 
 > **Árvore:** [docs](../README.md) › [features](README.md) › today
-> **Resumo:** A tela inicial do app: o treino de hoje com as etapas e o arquivo para o relógio, como está o seu treino (forma e alertas), suas metas e a última corrida.
+> **Resumo:** A tela inicial do app: o treino de hoje com as etapas e o arquivo para o relógio, como está o seu treino (forma e alertas), suas metas, a última corrida e o aviso de tênis para trocar.
 > **Tela:** `#/today` (é a tela que abre primeiro) · **Código:** `src/screens/today/`
 
 ## Para que serve
@@ -13,6 +13,7 @@ A tela **Hoje** responde, num relance, à pergunta “o que eu faço hoje?”. E
 - **Como você está**: a forma (descansado ou cansado) e o alerta de carga mais importante, de **Metas**.
 - **Metas**: o andamento de cada meta da semana ou do mês.
 - **Última corrida**: os números principais e um lembrete para registrar o esforço.
+- **Tênis**: só aparece quando um tênis está perto do limite ou passou dele.
 
 É a primeira tela quando você abre o Lapwing, e também a que aparece ao clicar no logotipo do menu.
 
@@ -26,7 +27,7 @@ A tela **Hoje** responde, num relance, à pergunta “o que eu faço hoje?”. E
 3. Vai correr com relógio Garmin? Clique em **FIT (relógio)** para baixar o treino ([como copiar para o relógio](training.md#colocar-um-treino-fit-no-relógio-garmin)).
 4. Depois de importar a corrida em **Análise**, o treino passa para **✓ Feito** e o botão vira um link para a corrida.
 5. Embaixo, veja **Corrido na semana** (km corridos de segunda até hoje / km planejados na semana), **Treinos na semana** (feitos / total) e os **Próximos treinos**. **Abrir em Treinos** leva para a semana atual.
-6. À direita (ou abaixo, no celular), confira **Como você está**, **Metas** e **Última corrida**. Cada cartão tem um link para a tela completa.
+6. À direita (ou abaixo, no celular), confira **Como você está**, **Metas**, **Última corrida** e, quando houver aviso, **Tênis**. Cada cartão tem um link para a tela completa.
 
 ## Detalhes
 
@@ -59,13 +60,19 @@ Cada meta mostra o valor, a meta, a porcentagem, uma barra e quanto falta. As re
 - **Carga** (TRIMP) com as mesmas faixas do relatório: **Leve**, **Moderado**, **Forte**, **Muito forte**.
 - Sem **PSE** registrada, o link **Como foi? Registre o esforço (PSE)** abre o relatório. A PSE ajuda os alertas a saberem quais treinos foram fortes.
 
+### Tênis
+
+- O cartão **Tênis** só aparece quando algum tênis em uso chegou a 90% do limite de km (**Aposentar com**) ou passou dele.
+- Uma linha por tênis, o mais gasto primeiro: **Trocar** (“*Nome* chegou a *X* km de *Y* km: hora de aposentar.”) a partir de 100%, **Desgastando** (“*Nome* está com *X* km de *Y* km: faltam *Z* km.”) a partir de 90%.
+- **Ver tênis** abre a tela **Tênis**, onde dá para aposentar o par ([gear.md](gear.md)).
+
 ### Primeira vez
 
 Sem nenhuma corrida, plano ou meta, a tela mostra **Boas-vindas ao Lapwing** com três atalhos: **Importar corridas**, **Criar um plano de treino** e **Desenhar uma rota**.
 
 ### Tela aberta o dia todo
 
-Se a tela fica aberta (por exemplo, num tablet ou num display na parede), ela passa sozinha para o dia seguinte depois da meia-noite. Ela também se atualiza quando você importa uma corrida ou muda um plano, uma meta ou um ajuste, inclusive em outra aba.
+Se a tela fica aberta (por exemplo, num tablet ou num display na parede), ela passa sozinha para o dia seguinte depois da meia-noite. Ela também se atualiza quando você importa uma corrida ou muda um plano, uma meta, um tênis ou um ajuste, inclusive em outra aba.
 
 ## Dicas
 
@@ -85,6 +92,6 @@ Ela precisa de corridas com frequência cardíaca nos últimos 42 dias.
 
 ## Veja também
 
-- [Treinos](training.md) · [Metas](insights.md) · [Histórico](history.md) · [Análise](analysis.md)
+- [Treinos](training.md) · [Metas](insights.md) · [Histórico](history.md) · [Análise](analysis.md) · [Tênis](gear.md)
 - [Métricas, previsões e alertas (técnico)](../architecture/analysis-and-metrics.md)
 - [Visão geral da arquitetura](../architecture/overview.md)

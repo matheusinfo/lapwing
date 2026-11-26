@@ -35,6 +35,7 @@ Clique em **Filtros** para abrir o painel. Com filtros ligados, o botão mostra 
 - **Tipo de atividade**: **Corrida**, **Trilha**, **Caminhada**, **Outro** (pode marcar vários).
 - **Tipo de treino**: **Leve**, **Longão**, **Tempo run**, **Intervalado**, **Regenerativo**, **Prova** e **Fora do plano**. Vem das corridas ligadas aos seus planos em **Treinos**; só aparece quando existe algum plano.
 - **Data**: **De** e **Até**.
+- **Tênis**: os seus tênis (os aposentados com “(aposentado)”) e **Sem tênis** (pode marcar vários). Só aparece quando há tênis cadastrados. O botão **Ver corridas** de cada tênis, na tela **Tênis**, abre o Histórico de todo o período já com este filtro ([gear.md](gear.md)).
 
 Os filtros ligados aparecem como etiquetas em **Filtros ativos** (por exemplo “Distância ≥ 15 km”). Clique numa etiqueta para remover aquele filtro, ou em **Limpar tudo**. O contador mostra “*N* de *T* corridas” e o quadro **Totais das corridas exibidas** soma só o que está na tela.
 
@@ -82,7 +83,7 @@ Não. Eles sempre consideram todas as corridas.
 
 ## Veja também
 
-- [Comparar](compare.md) · [Análise](analysis.md) · [Treinos](training.md) · [Metas](insights.md)
+- [Comparar](compare.md) · [Análise](analysis.md) · [Treinos](training.md) · [Metas](insights.md) · [Tênis](gear.md)
 - [Métricas e cálculos (técnico)](../architecture/analysis-and-metrics.md)
 - [Modelo de dados (técnico)](../architecture/data-model.md)
 - [Glossário](../reference/glossary.md)

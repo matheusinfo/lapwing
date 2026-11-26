@@ -33,7 +33,7 @@
 | `plans` | `TrainingPlan` | `screens/training/types.ts` |
 | `workouts` | `PlannedWorkout` | `screens/training/types.ts` |
 | `settings` | `{ id: 'athlete', ...AthleteSettings }`, `StravaSettings` (`id: 'strava'`) | `data/types.ts`, `data/strava.ts` |
-| `shoes` | `Shoe` (UI de tênis desativada; store mantida) | `data/types.ts` |
+| `shoes` | `Shoe` | `data/types.ts` |
 | `goals` | `Goal` | `screens/insights/goals.ts` |
 
 ### API de `db.ts`
@@ -95,7 +95,7 @@
 | `fileName`, `importedAt` | Nome do arquivo importado; no `.zip`, o caminho dentro dele (`activities/<upload>.fit.gz`); sincronização do Strava usa `strava-<id>` |
 | `summary` | `ActivitySummary` |
 | `notes?`, `rpe?` | Anotações e RPE 1–10 informados pelo usuário; o `.zip` do Strava preenche `notes` com a descrição da atividade |
-| `shoeId?` | id em `shoes` (ainda gravado na importação se houver tênis padrão; UI desativada) |
+| `shoeId?` | id em `shoes`. Na importação (arquivo, `.zip` e sincronização do Strava) recebe o tênis padrão por `shoeForImport` (ver [`Shoe`](#shoe)); depois pode ser trocado no relatório |
 | `source?` | `'gpx' \| 'strava'`; ausente = importado de arquivo (GPX, FIT ou TCX); `'strava'` = sincronização pela API ou `.zip` de exportação do Strava |
 | `stravaId?` | id da atividade no Strava (API ou coluna 0 do `activities.csv`); usado por `findDuplicate`/`isDuplicate` para pular repetidas |
 
@@ -114,15 +114,20 @@
 
 ### `Shoe`
 
-> **Nota:** a interface de tênis está desativada (`src/screens/gear/` fora do roteador, sem seletor no relatório nem filtro no histórico). Tipo, store `shoes`, `Activity.shoeId` e `src/data/shoes.ts` continuam existindo para que dados salvos e backups funcionem; `defaultShoeId()` não retorna nada quando não há tênis.
+Tela em `#/gear` ([features/gear.md](../features/gear.md)); lógica em `src/data/shoes.ts`.
 
 | Campo | Descrição |
 |---|---|
-| `id`, `name`, `brand?`, `model?`, `notes?`, `createdAt` | |
-| `startDistance` | m já rodados antes de entrar no app |
+| `id`, `name`, `brand?`, `model?`, `notes?`, `createdAt` | `createdAt` em epoch ms |
+| `startDistance` | m já rodados antes de entrar no app (somados ao desgaste) |
 | `retireDistance` | m para aposentar (`DEFAULT_RETIRE_DISTANCE = 700_000`) |
-| `isDefault?` | no máximo um tênis; aplicado a corridas importadas (`run`/`trail-run`) |
+| `isDefault?` | no máximo um tênis; aplicado a corridas importadas (ver abaixo) |
+| `inUseSince?` | dia local `"YYYY-MM-DD"` em que o tênis entrou em uso (campo **Em uso desde**); ausente = dia de `createdAt` (`inUseSince(shoe)`) |
 | `retiredAt?` | epoch ms; aposentado nunca é padrão |
+
+**Tênis padrão na importação.** `defaultShoe()` devolve o tênis padrão não aposentado. `shoeForImport(shoe, activity)` devolve o id dele só se a atividade é `run`/`trail-run`, tem `hasStartTime` e `localDay(startTime) >= inUseSince(shoe)`. Todos os caminhos de importação usam essa regra: `saveImported` (`data/import.ts`, para arquivos e o `.zip` do Strava) e `importOne` (`data/strava.ts`, sincronização). Assim, importar anos de corridas antigas não soma km a um tênis novo: o que ele rodou antes está em `startDistance`. Mudar `inUseSince` não altera corridas já salvas.
+
+**Desgaste e avisos.** `wearStatus`: `ok` abaixo de 75% (`WORN_WEAR`), `worn` de 75% até antes de 100%, `replace` a partir de 100% de `retireDistance`, `retired` se aposentado. `retireWarnings(shoes, activities)` lista os tênis em uso com nível `due` (≥ 100%) ou `near` (≥ 90%, `NEAR_RETIRE_WEAR`), os mais gastos primeiro; usado na tela de tênis e em **Hoje**.
 
 ## Treinos (`src/screens/training/types.ts`)
 

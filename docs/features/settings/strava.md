@@ -59,6 +59,7 @@ Antes de começar, confirme que sua conta do Strava tem assinatura ativa ([Requi
 - **O que é importado:** atividades de corrida (**Run** e corrida virtual) viram **Corrida**, **TrailRun** vira **Trail**, **Walk** e **Hike** viram **Caminhada**. Outros esportes (bike, natação…) são ignorados.
 - **Sem GPS:** atividades manuais ou de esteira, sem trajeto, são puladas.
 - **Dados trazidos:** trajeto, horários, altitude, frequência cardíaca, cadência, temperatura e potência, quando existem. Depois disso, a corrida é igual a uma importada por arquivo.
+- **Tênis:** corridas e trail runs a partir do dia em que o seu tênis padrão entrou em uso recebem esse tênis; caminhadas e corridas mais antigas, não ([gear.md](../gear.md#tênis-padrão-e-a-partir-de-quando)). O tênis cadastrado no Strava não é trazido.
 - **Ordem:** da mais antiga para a mais nova.
 - **Repetidas:** uma atividade é pulada se já existe no app com o mesmo número do Strava, ou se há uma corrida que começou até 60 segundos de diferença com distância parecida (até 50 m ou 2%, o que for maior). Assim, corridas já importadas por arquivo não se duplicam. As que vieram do `.zip` do Strava guardam o número do Strava e são reconhecidas na hora.
 - **Retomada:** o app anota o progresso a cada atividade. Se você cancelar, perder a conexão ou bater no limite, o que já entrou fica, e **Desde a última sincronização** continua de onde parou. Uma atividade que falhou é tentada de novo na próxima vez.

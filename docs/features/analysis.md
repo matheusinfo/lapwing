@@ -43,6 +43,7 @@ O que o app faz com o arquivo:
 - Importa **corridas**, **trail runs** e **caminhadas** (trilhas e hikes viram **Caminhada**).
 - Ignora, e conta no resultado, as atividades de **outros tipos** (musculação, bike, natação…), as **registradas à mão** no Strava (sem arquivo) e as **sem GPS** (esteira, indoor).
 - Cada corrida mantém o **nome** que ela tem no Strava e a **descrição** vira **Anotações**.
+- As corridas a partir do dia em que o seu tênis padrão entrou em uso recebem esse tênis; as mais antigas entram sem tênis, para não somar km a um tênis novo ([gear.md](gear.md#tênis-padrão-e-a-partir-de-quando)).
 - O app guarda o número da atividade no Strava. Assim, se depois você conectar o Strava em **Ajustes** ou importar o arquivo de novo, as corridas que já estão no app são reconhecidas e puladas.
 - O resto do arquivo (fotos, rotas, perfil, seguidores…) é ignorado. Nada sai do seu navegador ([Privacidade](../privacy.md)).
 
@@ -88,7 +89,7 @@ O relatório tem, de cima para baixo:
 7. **Blocos rápidos (intervalados)**: aparece quando o app encontra trechos claramente mais rápidos que o seu pace habitual naquela corrida (por exemplo, tiros).
 8. **Parciais por km**: uma linha por quilômetro, com pace, tempo, FC, subida/descida e cadência. Os km **Mais rápido** e **Mais lento** ganham uma etiqueta. O último trecho incompleto aparece separado.
 9. **Zonas de treino**: quanto tempo você passou em cada zona de **frequência cardíaca** e de **pace**. As zonas são definidas em **Ajustes** (link **Editar zonas em Ajustes**).
-10. **Como foi?**: **Esforço (PSE 1–10)** e **Anotações**.
+10. **Como foi?**: **Esforço (PSE 1–10)**, **Tênis** (só em corridas e trail runs) e **Anotações**.
 
 ## Detalhes
 
@@ -103,7 +104,8 @@ O relatório tem, de cima para baixo:
 - **TRIMP** (carga de treino) são minutos “pesados” pelo esforço do coração: quanto mais alta a FC, mais cada minuto conta. Cerca de 50 é uma hora leve; 150 ou mais é um treino forte. Etiquetas: **Leve** (abaixo de 50), **Moderado** (50–99), **Forte** (100–199), **Muito forte** (200 ou mais).
 - **Desacoplamento aeróbico** compara a primeira e a segunda metade da corrida: quanto a FC subiu para o mesmo pace. **Estável** abaixo de 5%, **Alguma deriva** de 5% a 10%, **Deriva alta** a partir de 10%. Precisa de FC, horários e pelo menos 20 minutos.
 - **PSE** (percepção subjetiva de esforço) é a sua nota de 1 (muito leve) a 10 (máximo). Ela é usada nos alertas de **Metas** e aparece em **Comparar**.
-- **Salvamento automático.** Nome, PSE e anotações são salvos assim que você muda (aparece **Salvo.**).
+- **Tênis.** A corrida importada recebe o tênis padrão se começou no dia **Em uso desde** dele ou depois. No relatório, escolha outro tênis ou **Sem tênis**; os aposentados ficam em **Aposentados**. Sem tênis cadastrados, aparece o link **Cadastrar tênis** ([gear.md](gear.md)).
+- **Salvamento automático.** Nome, PSE, tênis e anotações são salvos assim que você muda (aparece **Salvo.**).
 - **Exportar GPX** baixa a corrida completa, com horários, altitude, FC, cadência, temperatura e potência.
 - **Excluir** pede confirmação (**Excluir corrida**) e não pode ser desfeito.
 - **Comparar** abre a tela de comparação já com esta corrida escolhida ([compare.md](compare.md)).
@@ -139,7 +141,7 @@ Só importando o arquivo de novo ou restaurando um backup ([settings/backup.md](
 
 ## Veja também
 
-- [Histórico](history.md) · [Comparar](compare.md) · [Treinos](training.md)
+- [Histórico](history.md) · [Comparar](compare.md) · [Treinos](training.md) · [Tênis](gear.md)
 - [Sincronizar com o Strava](settings/strava.md)
 - [Formatos de arquivo (GPX, FIT, TCX e o `.zip` do Strava)](../reference/file-formats.md)
 - [Privacidade](../privacy.md)
