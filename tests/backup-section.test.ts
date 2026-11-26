@@ -29,6 +29,7 @@ vi.mock('../src/data/db', () => ({
 }));
 
 import { mountBackupSection } from '../src/screens/settings/backup-section';
+import { setLang } from '../src/i18n';
 import { answerConfirm } from './helpers/confirm';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -65,16 +66,38 @@ afterEach(() => {
 
 describe('backup section', () => {
   it('shows stored counts and keeps them fresh', async () => {
-    await until(() => el.querySelector('.bk-counts')!.textContent!.includes('1'));
-    const values = () => [...el.querySelectorAll('.bk-counts dd')].map((d) => d.textContent);
-    expect(values()).toEqual(['0', '1', '0', '0', '0']);
+    /** The summary as { label: count }, in display order. */
+    const counts = () =>
+      Object.fromEntries([...el.querySelectorAll('.bk-counts .stat')].map((s) => [s.querySelector('dt')!.textContent, s.querySelector('dd')!.textContent]));
+    await until(() => counts().Shoes === '1');
+    // Every kind of data the user creates; GPS tracks (one per run) and settings are left out.
+    expect(counts()).toEqual({ Runs: '0', Plans: '1', Workouts: '0', Goals: '0', Shoes: '1', Routes: '0' });
     mem.data.get('goals')!.set('g1', { id: 'g1' });
     mem.listeners.forEach((fn) => fn('goals'));
-    await until(() => values()[3] === '1');
+    await until(() => counts().Goals === '1');
     mem.data.get('routes')!.set('r1', { id: 'r1' });
     mem.listeners.forEach((fn) => fn('routes'));
-    await until(() => values()[4] === '1');
-    expect([...el.querySelectorAll('.bk-counts dt')].map((d) => d.textContent)[4]).toBe('Routes');
+    await until(() => counts().Routes === '1');
+    mem.data.get('shoes')!.set('s2', { id: 's2' });
+    mem.listeners.forEach((fn) => fn('shoes'));
+    await until(() => counts().Shoes === '2');
+  });
+
+  it('labels the summary in Portuguese, shoes included', async () => {
+    setLang('pt-BR');
+    try {
+      await until(() => el.querySelector('.bk-counts')!.textContent!.includes('Tênis'));
+      expect([...el.querySelectorAll('.bk-counts dt')].map((d) => d.textContent)).toEqual([
+        'Corridas',
+        'Planos',
+        'Treinos',
+        'Metas',
+        'Tênis',
+        'Rotas',
+      ]);
+    } finally {
+      setLang('en');
+    }
   });
 
   it('shows an error for a file that is not a backup', async () => {

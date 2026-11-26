@@ -94,7 +94,7 @@ As outras chaves do editor (`lapwing:pace`, `lapwing:view`, `lapwing:route-profi
 
 ## Compatibilidade de backups
 
-Formato completo em [file-formats.md](../reference/file-formats.md#backup-json). O backup sempre inclui todas as `STORES` (inclusive `shoes`); o cartão de backup só mostra contagens de `SUMMARY_STORES` (`activities`, `plans`, `workouts`, `goals`). Regras de compatibilidade:
+Formato completo em [file-formats.md](../reference/file-formats.md#backup-json). O backup sempre inclui todas as `STORES` (inclusive `shoes`); o cartão de backup só mostra contagens de `SUMMARY_STORES` (`activities`, `plans`, `workouts`, `goals`, `shoes`, `routes`); ficam de fora de propósito `tracks` (um por corrida, mesma contagem de `activities`) e `settings` (registros únicos, não uma lista). Regras de compatibilidade:
 
 | Situação | Resultado |
 |---|---|

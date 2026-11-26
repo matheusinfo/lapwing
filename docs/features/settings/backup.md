@@ -9,7 +9,7 @@
 
 Seus dados ficam guardados **só neste navegador**. Se você limpar os dados do navegador, trocar de computador ou o navegador apagar o armazenamento, eles somem. O backup é um arquivo com tudo, para guardar em lugar seguro ou levar para outro aparelho.
 
-O cartão mostra no topo quantos registros você tem de cada tipo de dado (corridas, planos, treinos, metas e rotas).
+O cartão mostra no topo quantos registros você tem de cada tipo de dado (corridas, planos, treinos, metas, tênis e rotas). Trajetos GPS (um por corrida) e configurações também entram no backup, mas não aparecem nesse resumo.
 
 ## Como usar
 
@@ -36,7 +36,7 @@ O arquivo se chama `lapwing-backup-AAAA-MM-DD.json` (ou `.json.gz` se compactado
 
 ## Detalhes
 
-- **O que entra no backup:** todos os seus dados (corridas com seus trajetos, planos e treinos, metas, rotas salvas em **Minhas rotas**, seus dados de frequência cardíaca, conexão com o Strava) e as preferências do app guardadas no navegador (por exemplo, tema, idioma, qual rota está aberta e o pace da tela **Rotas**).
+- **O que entra no backup:** todos os seus dados (corridas com seus trajetos, planos e treinos, metas, tênis, rotas salvas em **Minhas rotas**, seus dados de frequência cardíaca, conexão com o Strava) e as preferências do app guardadas no navegador (por exemplo, tema, idioma, qual rota está aberta e o pace da tela **Rotas**).
 - **Login do Strava fica de fora por padrão.** Sem a opção ligada, o arquivo leva só o Client ID; o Client Secret e os tokens não vão. Quem tiver um arquivo **com** login pode acessar sua conta do Strava, então só inclua se for guardá-lo em lugar privado.
 - **Restaurar um backup sem login do Strava** não apaga o login que já existe neste aparelho (**Login do Strava não incluído; o login deste aparelho é mantido**). Num aparelho novo, digite o Client Secret e conecte de novo ([strava.md](strava.md)).
 - **Substituir mexe só nos tipos que estão no arquivo.** Um tipo de dado que não está no backup fica como está.

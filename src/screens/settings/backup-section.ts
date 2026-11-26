@@ -33,8 +33,13 @@ const STORE_LABELS: Record<StoreName, BackupKey> = {
   goals: 'storeGoals',
   routes: 'storeRoutes',
 };
-/** Stores shown in the "what's stored" summary. */
-const SUMMARY_STORES: StoreName[] = ['activities', 'plans', 'workouts', 'goals', 'routes'];
+/**
+ * Stores shown in the "what's stored" summary: the kinds of data the user
+ * creates. Every store in STORES is backed up; two are left out on purpose:
+ * `tracks` holds one GPS track per run (the same count as `activities`), and
+ * `settings` holds single records (athlete settings, Strava login), not a list.
+ */
+const SUMMARY_STORES: StoreName[] = ['activities', 'plans', 'workouts', 'goals', 'shoes', 'routes'];
 
 const ERROR_KEYS: Record<string, BackupKey> = {
   'not-a-backup': 'errNotBackup',
