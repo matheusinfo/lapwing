@@ -3,7 +3,7 @@
 ## Commands
 
 - `npm run dev` starts the Vite development server.
-- `npm run build` type-checks application and test code, then creates a production build.
+- `npm run build` type-checks application and test code, runs the lint, then creates a production build.
 - `npm run typecheck` runs only the application and test TypeScript checks.
 - `npm test` runs the full Vitest suite once.
 - `npm test -- tests/geo.test.ts` runs one test file.

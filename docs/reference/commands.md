@@ -10,7 +10,7 @@
 | Script | Comando real | Uso |
 |---|---|---|
 | `npm run dev` | `vite` | Servidor de desenvolvimento |
-| `npm run build` | `tsc --noEmit && tsc --noEmit -p tests && vite build` | Typecheck de app e testes + build de produção em `dist/` |
+| `npm run build` | `tsc --noEmit && tsc --noEmit -p tests && eslint . && vite build` | Typecheck de app e testes, lint e build de produção em `dist/` |
 | `npm run preview` | `vite preview` | Serve o `dist/` gerado |
 | `npm test` | `vitest run` | Suíte completa uma vez |
 | `npm run typecheck` | `tsc --noEmit && tsc --noEmit -p tests` | Só TypeScript |

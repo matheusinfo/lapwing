@@ -34,7 +34,7 @@ O Vite serve a aplicação em modo desenvolvimento (porta padrão do Vite, 5173)
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento do Vite |
-| `npm run build` | `tsc --noEmit` (app) + `tsc --noEmit -p tests` (testes) + `vite build` → `dist/` |
+| `npm run build` | `tsc --noEmit` (app) + `tsc --noEmit -p tests` (testes) + `eslint .` (lint) + `vite build` → `dist/` |
 | `npm run preview` | Serve o `dist/` localmente (`vite preview`) |
 | `npm test` | `vitest run` (suíte completa, uma vez) |
 | `npm run typecheck` | Só as duas checagens de TypeScript |
