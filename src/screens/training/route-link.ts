@@ -33,6 +33,17 @@ export const routeName = (r: Pick<RouteRef, 'name'>) => r.name.trim() || t('defa
 /** "Volta do parque · 10,2 km". */
 export const routeText = (r: RouteRef) => `${routeName(r)} · ${formatDistance(r.distance)}`;
 
+/**
+ * Whether two lookups show the same (ids, order, names and distances): a
+ * route being edited elsewhere saves often, and only some saves change what
+ * the screens show.
+ */
+export function sameRoutes(a: RouteLookup, b: RouteLookup): boolean {
+  if (a.size !== b.size) return false;
+  const bs = [...b.values()];
+  return [...a.values()].every((r, i) => r.id === bs[i].id && r.name === bs[i].name && r.distance === bs[i].distance);
+}
+
 /** Route ids worth looking up to show these workouts (no duplicates). */
 export const routeIdsOf = (workouts: Pick<PlannedWorkout, 'routeId'>[]): string[] => [
   ...new Set(workouts.map((w) => w.routeId).filter((id): id is string => !!id)),

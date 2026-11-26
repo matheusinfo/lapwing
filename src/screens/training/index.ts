@@ -15,7 +15,7 @@ import { openExportDialog, openGeneratorDialog, openImportDialog, openPlanDialog
 import { t } from './i18n';
 import { activitiesForPlan, linkRunTo, matchWorkouts, setManualDone } from './matching';
 import { computeProgress } from './progress';
-import { routeLookup, type RouteLookup } from './route-link';
+import { routeLookup, sameRoutes, type RouteLookup } from './route-link';
 import { planMove } from './shift';
 import { openShiftDialog } from './shift-dialog';
 import { easyPaceOf } from './structure';
@@ -231,7 +231,7 @@ export const mount: ScreenMount = (root) => {
   async function reloadRoutes(): Promise<void> {
     const id = ++routesLoadId;
     const r = await loadRoutes();
-    if (disposed || id !== routesLoadId) return;
+    if (disposed || id !== routesLoadId || sameRoutes(r, routes)) return;
     routes = r;
     render();
   }

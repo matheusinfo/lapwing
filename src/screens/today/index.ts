@@ -9,7 +9,7 @@ import type { Goal } from '../insights/goals';
 import { loadActivePlan } from '../training/active-plan';
 import { todayDate } from '../training/dates';
 import { downloadFile, exportWorkoutFit, fileSlug } from '../training/export';
-import { routeLookup, type RouteLookup } from '../training/route-link';
+import { routeLookup, sameRoutes, type RouteLookup } from '../training/route-link';
 import type { PlannedWorkout, TrainingPlan } from '../training/types';
 import { workoutTitle } from '../training/view';
 import { goalsToday, lastRun, planDay, readiness, routeIdsAhead } from './calc';
@@ -71,7 +71,7 @@ export const mount: ScreenMount = (root) => {
   /**
    * Reads the saved routes of the workouts ahead, by id (never the whole
    * store). Optional: a failure only hides the route links. Returns whether
-   * this was the latest read.
+   * what is shown changed.
    */
   async function loadRoutes(): Promise<boolean> {
     const id = ++routesLoadId;
@@ -85,7 +85,7 @@ export const mount: ScreenMount = (root) => {
         console.warn('Today: could not load saved routes', err);
       }
     }
-    if (disposed || id !== routesLoadId) return false;
+    if (disposed || id !== routesLoadId || sameRoutes(found, routes)) return false;
     routes = found;
     return true;
   }
@@ -136,8 +136,8 @@ export const mount: ScreenMount = (root) => {
     if (STORES.has(store)) void load();
     // A route renamed or deleted: only the route links change.
     else if (store === 'routes' && loaded && !failed) {
-      void loadRoutes().then((latest) => {
-        if (latest) render();
+      void loadRoutes().then((changed) => {
+        if (changed) render();
       });
     }
   });

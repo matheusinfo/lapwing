@@ -34,7 +34,7 @@ const { mount } = await import('../src/screens/training');
 const { setLang } = await import('../src/i18n');
 const { exportIcs, exportTcx, workoutDetails } = await import('../src/screens/training/export');
 const { exportPlanCsv, exportPlanJson, parsePlanCsv, parsePlanFile, parsePlanJson } = await import('../src/screens/training/csv');
-const { routeIdsOf, routeLookup, routeOf, routeText } = await import('../src/screens/training/route-link');
+const { routeIdsOf, routeLookup, routeOf, routeText, sameRoutes } = await import('../src/screens/training/route-link');
 const { applyShift, moveWorkout, planMove, planShift } = await import('../src/screens/training/shift');
 const { matchWorkouts } = await import('../src/screens/training/matching');
 
@@ -116,6 +116,12 @@ describe('route-link helpers', () => {
     expect(routeOf({}, routes)).toBeUndefined();
     expect(routeOf({ routeId: 'lake' }, undefined)).toBeUndefined();
     expect(routeIdsOf([{ routeId: 'a' }, {}, { routeId: 'b' }, { routeId: 'a' }])).toEqual(['a', 'b']);
+    // Only a change in what is shown counts (not the geometry or the save time).
+    const again = routeLookup((store.routes as SavedRoute[]).map((r) => ({ ...r, updatedAt: r.updatedAt + 1, waypoints: [[0, 0]] })));
+    expect(sameRoutes(routes, again)).toBe(true);
+    expect(sameRoutes(routes, routeLookup([...(store.routes as SavedRoute[])].reverse()))).toBe(false);
+    expect(sameRoutes(routes, routeLookup((store.routes as SavedRoute[]).map((r) => ({ ...r, name: `${r.name}!` }))))).toBe(false);
+    expect(sameRoutes(routes, new Map())).toBe(false);
   });
 });
 
