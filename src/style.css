@@ -441,6 +441,18 @@ a {
     border-radius: 10px;
   }
 }
+@media (max-width: 360px) {
+  .app-nav {
+    padding: 4px 2px;
+  }
+  .nav-item svg {
+    width: 20px;
+    height: 20px;
+  }
+  .nav-item.active {
+    flex: 2.6;
+  }
+}
 
 /* ---- Form controls ---- */
 
