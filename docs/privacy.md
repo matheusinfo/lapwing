@@ -19,7 +19,7 @@ Outra exceção opcional é o **Treinador**: se o site tiver o servidor do trein
 |---|---|---|
 | **IndexedDB** (banco de dados do navegador, chamado `lapwing`) | Seus dados principais | corridas e seus pontos de GPS, planos e treinos, metas, rotas salvas, configurações do atleta (FC máxima, zonas), conexão com o Strava |
 | **localStorage** (chaves `lapwing:*`; a conversa do Treinador em `lapwing-coach:conversation`) | Preferências pequenas | idioma, tema, qual rota está aberta no editor, o pace do editor, a posição do mapa, o plano de treino aberto, o período escolhido em Metas |
-| **sessionStorage** | Dados temporários do login no Strava | um código de segurança que dura só até fechar a aba |
+| **sessionStorage** | Dados temporários do login no Strava; rotas que ainda estão terminando de calcular o caminho em segundo plano | um código de segurança e os ids dessas rotas, que duram só até fechar a aba |
 | **Cache do app** (Cache Storage, caches `lapwing-*`) | Uma cópia do próprio app, para abrir sem internet ([instalar o app](getting-started/install-app.md)) | os arquivos do site (páginas, código, estilos, ícones) da versão em uso, e da anterior enquanto alguma aba aberta ainda a usa |
 | **Cache do app**, arquivos compartilhados | Arquivos de corrida que você compartilhou com o Lapwing, só até a importação terminar | o `.fit`/`.gpx` mandado pela folha de compartilhamento do Android |
 
