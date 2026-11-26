@@ -640,6 +640,48 @@
 .trn-shift-choice .trn-check {
   font-weight: 400;
 }
+/* The moves: a long title wraps (anywhere, even without spaces) and the dates stay whole. */
+.trn-shift-table .trn-shift-title {
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Phones: each move on two lines, the title and then both dates, so nothing needs sideways scrolling. */
+@media (max-width: 640px) {
+  .trn-shift-table thead {
+    display: none;
+  }
+  .trn-shift-table table,
+  .trn-shift-table tbody {
+    display: block;
+  }
+  .trn-shift-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 12px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .trn-shift-table tr:last-child {
+    border-bottom: 0;
+  }
+  .trn-shift-table td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .trn-shift-table .trn-shift-title {
+    grid-column: 1 / -1;
+    width: auto;
+    font-weight: 600;
+  }
+  .trn-shift-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+  }
+}
 
 /* ---- Chart ---- */
 

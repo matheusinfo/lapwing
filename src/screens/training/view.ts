@@ -68,6 +68,9 @@ export const runText = (a: Activity) =>
 export const shortDate = (d: string) =>
   new Intl.DateTimeFormat(getLang(), { day: 'numeric', month: 'short' }).format(dateToMs(d));
 
+/** A sentence that ends in a short date: one period, not two, after an abbreviated month ("26 de nov."). */
+export const singleStop = (text: string) => text.replace(/\.\.$/, '.');
+
 const weekdayName = (d: string) => new Intl.DateTimeFormat(getLang(), { weekday: 'short' }).format(dateToMs(d));
 
 export function weekRangeLabel(start: string, weeks = 1): string {

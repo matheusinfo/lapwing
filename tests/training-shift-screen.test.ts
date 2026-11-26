@@ -60,6 +60,8 @@ vi.mock('../src/ui/toast', () => ({ showToast: (m: string) => toasts.push(m) }))
 vi.mock('../src/ui/confirm', () => ({ confirmDialog: async () => true }));
 
 const { mount } = await import('../src/screens/training');
+const { needsYear } = await import('../src/screens/training/shift-dialog');
+const { singleStop } = await import('../src/screens/training/view');
 const { setLang } = await import('../src/i18n');
 
 // ---- Fixtures: week of Mon 12 Oct 2026, race on Sunday 18 ----
@@ -233,6 +235,23 @@ describe('drag a workout to another day', () => {
     await flush();
     expect(saved('easy-tue')!.linkedActivityId).toBeUndefined();
     expect(saved('easy-sat')!.date).toBe('2026-10-13');
+  });
+
+  it('ends the message with one period after an abbreviated month', async () => {
+    setLang('pt-BR');
+    try {
+      drag('dragstart', chip('easy-tue'));
+      drag('drop', day('2026-10-16'));
+      await flush();
+      const text = undoBar().querySelector('span')!.textContent!;
+      expect(text).toMatch(/^“.+” movido para 16 de out/);
+      expect(text).not.toContain('..');
+      expect(text.endsWith('.')).toBe(true);
+    } finally {
+      setLang('en');
+    }
+    expect(singleStop('“C2” movido para 26 de nov..')).toBe('“C2” movido para 26 de nov.');
+    expect(singleStop('“C2” moved to Nov 26.')).toBe('“C2” moved to Nov 26.');
   });
 
   it('moves a workout to the other week in the 2-week view', async () => {
@@ -439,6 +458,19 @@ describe('shift workouts', () => {
     await flush();
     expect(dialog().open).toBe(false);
     expect(toasts.at(-1)).toBe('Plan “Half” was completed or deleted meanwhile.');
+  });
+
+  it('shows the year of dates in another year', () => {
+    open();
+    setInputs('2026-10-13', '-365');
+    const rows = [...dialog().querySelectorAll('.trn-shift-preview tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent!.trim()));
+    expect(rows[0]).toEqual(['Easy run', 'Tue, Oct 13, 2026', 'Mon, Oct 13, 2025']);
+    // Each date cell is labelled for the phone layout.
+    expect([...dialog().querySelectorAll('.trn-shift-preview tbody tr:first-child td[data-label]')].map((td) => td.getAttribute('data-label'))).toEqual(['Date', 'New date']);
+    expect(needsYear('2026-11-26', '2026-01-31', '2026-02-01')).toBe(false);
+    expect(needsYear('2026-11-26', '2026-12-31', '2027-01-01')).toBe(true);
+    expect(needsYear('2026-11-26', '2027-01-31', '2027-02-01')).toBe(true);
+    expect(needsYear('2027-01-05', '2027-01-31', '2027-01-30')).toBe(false);
   });
 
   it('needs a whole number of days other than 0', () => {

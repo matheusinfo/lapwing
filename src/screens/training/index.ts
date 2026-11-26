@@ -20,7 +20,7 @@ import { hasRecords, planMove, recordsAfter, recordsBefore, type ShiftWrite } fr
 import { openShiftDialog, type ShiftDialog, type ShiftSource } from './shift-dialog';
 import { easyPaceOf } from './structure';
 import type { PlannedWorkout, TrainingPlan } from './types';
-import { chartCard, compareCard, emptyState, header, planCard, shortDate, WEEK_SPANS, weekCard, workoutTitle, type WeekSpan } from './view';
+import { chartCard, compareCard, emptyState, header, planCard, shortDate, singleStop, WEEK_SPANS, weekCard, workoutTitle, type WeekSpan } from './view';
 import { confirmDialog } from '../../ui/confirm';
 
 const WEEK_SPAN_KEY = 'lapwing:training:week-span';
@@ -438,7 +438,7 @@ export const mount: ScreenMount = (root) => {
       showToast(t('changedMeanwhile'), 'warn');
       return;
     }
-    showUndo(t('workoutMoved', { workout: workoutTitle(write.before[0]), date: shortDate(date) }), write);
+    showUndo(singleStop(t('workoutMoved', { workout: workoutTitle(write.before[0]), date: shortDate(date) })), write);
   }
 
   page.addEventListener('dragstart', (e) => {

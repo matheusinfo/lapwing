@@ -81,7 +81,7 @@ Perdeu alguns dias, ou precisa trocar um treino de dia? Há dois jeitos rápidos
 **Mover treinos** (botão ao lado de **Concluir plano**; no celular, o ícone de seta) passa todos os treinos que faltam, a partir de uma data, alguns dias para frente:
 
 1. Escolha **A partir de** (hoje, por padrão; para recuperar dias perdidos, escolha o primeiro dia perdido) e **Dias** (por exemplo `2`; um número negativo, como `-1`, traz os treinos para antes).
-2. Confira a prévia: cada treino que **muda de dia**, com a data atual e a nova; os que **chegariam ao dia da prova**, com o dia para onde iriam; e quantos **ficam onde estão**. A prévia acompanha o que muda enquanto ela está aberta (em outra aba ou pela sincronização); se o plano for concluído ou excluído nesse meio-tempo, a janela fecha.
+2. Confira a prévia: cada treino que **muda de dia**, com a data atual e a nova; os que **chegariam ao dia da prova**, com o dia para onde iriam; e quantos **ficam onde estão**. Datas fora do ano atual (ou uma mudança que passa de um ano para o outro) aparecem com o ano. A prévia acompanha o que muda enquanto ela está aberta (em outra aba ou pela sincronização); se o plano for concluído ou excluído nesse meio-tempo, a janela fecha.
 3. Escolha o que fazer com os que não cabem mais antes da prova:
    - **Marcar como pulados** (o padrão): ficam no dia deles como **Pulado**, e o plano mostra que eles não serão feitos. Dá para voltar atrás em **Situação**, editando o treino;
    - **Tirar do plano**: são apagados;

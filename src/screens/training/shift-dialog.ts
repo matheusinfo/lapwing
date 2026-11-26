@@ -44,8 +44,11 @@ export interface ShiftDialog {
   refresh(): void;
 }
 
-const dayDate = (d: string) =>
-  new Intl.DateTimeFormat(getLang(), { weekday: 'short', day: 'numeric', month: 'short' }).format(dateToMs(d));
+/** Whether dates need their year to be read right: some of them are not in today's year. */
+export const needsYear = (today: string, ...dates: string[]) => dates.some((d) => d.slice(0, 4) !== today.slice(0, 4));
+
+const dayDate = (d: string, year = false) =>
+  new Intl.DateTimeFormat(getLang(), { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) }).format(dateToMs(d));
 
 /**
  * What the preview shows of a shift, as text: when it changes, the preview
@@ -57,17 +60,19 @@ export function previewKey(shift: ShiftPlan | null): string {
   return JSON.stringify([shift.raceDay ?? null, shift.moves.map(row), shift.unfit.map(row), shift.fixed.length]);
 }
 
-function movesTable(list: ShiftMove[], toHead: string): string {
+function movesTable(list: ShiftMove[], toHead: string, today: string): string {
   const rows = list
-    .map(
-      (m) => `<tr>
-        <td>${esc(workoutTitle(m.workout))}</td>
-        <td>${esc(dayDate(m.workout.date))}</td>
-        <td>${esc(dayDate(m.to))}</td>
-      </tr>`,
-    )
+    .map((m) => {
+      // Both dates of a row get the year when one of them is in another year than today.
+      const year = needsYear(today, m.workout.date, m.to);
+      return `<tr>
+        <td class="trn-shift-title">${esc(workoutTitle(m.workout))}</td>
+        <td data-label="${esc(t('colDate'))}">${esc(dayDate(m.workout.date, year))}</td>
+        <td data-label="${esc(toHead)}">${esc(dayDate(m.to, year))}</td>
+      </tr>`;
+    })
     .join('');
-  return `<div class="trn-preview-table"><table class="table">
+  return `<div class="trn-preview-table trn-shift-table"><table class="table">
     <thead><tr><th>${t('colWorkout')}</th><th>${t('colDate')}</th><th>${esc(toHead)}</th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
@@ -131,19 +136,21 @@ export function openShiftDialog(ctx: DialogContext, plan: TrainingPlan, opts: Sh
       updateSubmit();
       return;
     }
+    const today = ctx.today();
     const parts: string[] = [];
     if (!shift.moves.length && !shift.unfit.length) parts.push(`<p class="muted">${t('shiftNothing')}</p>`);
     if (shift.moves.length) {
-      parts.push(`<h3 class="trn-shift-head">${t('shiftMoves', { n: shift.moves.length })}</h3>${movesTable(shift.moves, t('shiftNewDate'))}`);
+      parts.push(`<h3 class="trn-shift-head">${t('shiftMoves', { n: shift.moves.length })}</h3>${movesTable(shift.moves, t('shiftNewDate'), today)}`);
     }
     if (shift.unfit.length) {
       const radios = UNFIT_CHOICES.map(
         (c) => `<label class="trn-check"><input type="radio" name="unfit" value="${c}" ${c === choice ? 'checked' : ''} /><span>${t(`unfit_${c}`)}</span></label>`,
       ).join('');
+      const raceDay = dayDate(shift.raceDay!, needsYear(today, shift.raceDay!));
       parts.push(`
         <section class="trn-shift-unfit">
-          <h3 class="trn-shift-head">${esc(t('shiftUnfit', { date: dayDate(shift.raceDay!), n: shift.unfit.length }))}</h3>
-          ${movesTable(shift.unfit, t('shiftWouldGo'))}
+          <h3 class="trn-shift-head">${esc(t('shiftUnfit', { date: raceDay, n: shift.unfit.length }))}</h3>
+          ${movesTable(shift.unfit, t('shiftWouldGo'), today)}
           <fieldset class="trn-shift-choice">
             <legend>${t('unfitLegend')}</legend>
             ${radios}
