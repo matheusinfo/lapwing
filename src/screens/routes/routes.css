@@ -115,7 +115,8 @@
   top: 12px;
   left: 12px;
   z-index: 3;
-  width: 320px;
+  /* Same width as the side panel it covers. */
+  width: 290px;
   max-height: calc(100% - var(--rm-profile-h) - 100px);
   display: flex;
   flex-direction: column;
@@ -682,4 +683,9 @@ body:has(.rm-root.rm-profile-open) #toast {
   body:has(.rm-root.rm-profile-open) #toast {
     bottom: calc(var(--nav-height) + 84px + 136px);
   }
+}
+
+/* The drawer covers the side panel; hide the rest of the panel below it. */
+.rm-library-open .rm-panel {
+  visibility: hidden;
 }

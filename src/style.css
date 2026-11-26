@@ -311,6 +311,11 @@ a {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Inside the tab: the tab list scrolls, so a ring outside it would be clipped. */
+.nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .nav-theme svg {
   width: 20px;
   height: 20px;

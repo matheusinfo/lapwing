@@ -77,6 +77,8 @@
 }
 .trn-plan-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 2px;
   margin-left: auto;
 }
@@ -1025,11 +1027,13 @@
 }
 .trn-route-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 .trn-route-row select {
-  flex: 1;
+  flex: 1 1 200px;
+  min-width: 0;
 }
 .trn-route-open {
   flex: none;
