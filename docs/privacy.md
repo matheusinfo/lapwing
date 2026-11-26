@@ -3,7 +3,7 @@
 
 > **Árvore:** [docs](README.md) › privacy
 > **Resumo:** Tudo fica no seu navegador; só o mapa, o cálculo de caminhos e o Strava (opcional) usam a internet.
-> **Código:** `src/data/db.ts`, `src/data/strava.ts`, `src/data/import.ts`, `src/data/strava-archive.ts`, `src/map/base.ts`, `src/screens/routes/route/router.ts`
+> **Código:** `src/data/db.ts`, `src/data/strava.ts`, `src/data/import.ts`, `src/data/strava-archive.ts`, `src/map/base.ts`, `src/screens/routes/route/router.ts`, `src/pwa/sw.ts`
 
 ## Em uma frase
 
@@ -20,6 +20,10 @@ Outra exceção opcional é o **Treinador**: se o site tiver o servidor do trein
 | **IndexedDB** (banco de dados do navegador, chamado `lapwing`) | Seus dados principais | corridas e seus pontos de GPS, planos e treinos, metas, rotas salvas, configurações do atleta (FC máxima, zonas), conexão com o Strava |
 | **localStorage** (chaves `lapwing:*`; a conversa do Treinador em `lapwing-coach:conversation`) | Preferências pequenas | idioma, tema, qual rota está aberta no editor, o pace do editor, a posição do mapa, o plano de treino aberto, o período escolhido em Metas |
 | **sessionStorage** | Dados temporários do login no Strava | um código de segurança que dura só até fechar a aba |
+| **Cache do app** (Cache Storage, caches `lapwing-*`) | Uma cópia do próprio app, para abrir sem internet ([instalar o app](getting-started/install-app.md)) | os arquivos do site (páginas, código, estilos, ícones) da versão em uso, e da anterior enquanto alguma aba aberta ainda a usa |
+| **Cache do app**, arquivos compartilhados | Arquivos de corrida que você compartilhou com o Lapwing, só até a importação terminar | o `.fit`/`.gpx` mandado pela folha de compartilhamento do Android |
+
+A cópia offline do app **não contém seus dados**: corridas, planos e metas continuam só no IndexedDB. Mapas, caminhos do BRouter, Strava e as respostas dos servidores de sincronização e do treinador **nunca** são guardados nesse cache. Apagar os dados do site (veja abaixo) apaga também essa cópia.
 
 Não usamos cookies, ferramentas de estatística nem anúncios.
 
@@ -33,7 +37,7 @@ Não usamos cookies, ferramentas de estatística nem anúncios.
 | **Servidor de sincronização do próprio site** (`/api/sync/`) | Só se o site tiver um (cartão **Sincronização** em **Ajustes**) | Suas corridas, trajetos, planos, treinos, metas, rotas salvas e configurações do atleta. O login do Strava não vai. |
 | **[Claude (Anthropic)](https://www.anthropic.com/)**, pelo servidor do treinador do próprio site (`/api/coach/`) | Só quando você pergunta algo na tela **Treinador** | O resumo dos seus treinos (perfil e zonas, volume semanal, corridas recentes, melhores esforços, forma, plano ativo e metas), a conversa e o que o treinador consultar (lista de corridas, detalhes de uma corrida, o plano, as rotas salvas e a rota aberta no editor). |
 
-Arquivos de corrida que você importa (GPX, FIT, TCX) são lidos **dentro do navegador** e não são enviados a ninguém.
+Arquivos de corrida que você importa (GPX, FIT, TCX) são lidos **dentro do navegador** e não são enviados a ninguém. Isso vale também para os que você **compartilha** com o app instalado no Android: o service worker do Lapwing recebe o arquivo no próprio aparelho. Só num caso raro, se os dados do site tiverem sido apagados mas o app continuar instalado, o navegador envia o arquivo ao site, que o descarta sem guardar e apenas abre a tela Análise com um aviso.
 
 O **arquivo `.zip` da sua conta do Strava** também é aberto só no navegador, sem subir para lugar nenhum. Ele traz muita coisa pessoal (fotos, perfil, seguidores, mensagens…), mas o Lapwing lê apenas a lista de atividades e os arquivos das corridas e caminhadas. O resto é ignorado e não fica guardado. Do que é importado, o app guarda o trajeto e os dados de cada atividade, o nome, a descrição (como anotação) e o número da atividade no Strava.
 
@@ -61,7 +65,7 @@ Detalhes em [features/settings/backup.md](features/settings/backup.md).
 
 ## Cuidados
 
-- Os dados ficam no **navegador**, então usar outro navegador, outro aparelho ou uma janela anônima mostra um Lapwing vazio.
+- Os dados ficam no **navegador**, então usar outro navegador, outro aparelho ou uma janela anônima mostra um Lapwing vazio. No iPhone, o app adicionado à tela de início também tem dados separados dos do Safari.
 - Alguns navegadores podem apagar dados de sites pouco usados. Fazer backup de vez em quando evita surpresas.
 
 ## Veja também

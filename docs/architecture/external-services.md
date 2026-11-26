@@ -16,6 +16,8 @@
 
 Não há analytics, telemetria nem fontes web externas. Fora esses serviços, o app só faz requisições ao próprio host: arquivos estáticos e, quando o site os tiver, o servidor de sincronização (`/api/sync/`) e o servidor do treinador (`/api/coach/`, que fala com a Claude API). Detalhes do treinador em [features/coach.md](../features/coach.md).
 
+O service worker do app instalável (`src/pwa/sw.ts`) só responde pelos arquivos do próprio app: requisições a outras origens (OpenFreeMap, BRouter, Strava) e a `/api/` (sincronização e treinador) passam direto pela rede, sem cache. Por isso mapas, caminhos e Strava não funcionam offline ([overview.md](overview.md#app-instalável-e-service-worker-srcpwa)).
+
 ## OpenFreeMap
 
 | Item | Valor |

@@ -47,8 +47,8 @@ O Vite serve a aplicação em modo desenvolvimento (porta padrão do Vite, 5173)
 | Arquivo | Pontos relevantes |
 |---|---|
 | `tsconfig.json` | `target`/`lib` ES2022 + DOM, `moduleResolution: bundler`, `strict`, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax` (use `import type`), `isolatedModules`, `types: ['vite/client']`, inclui só `src` |
-| `tests/tsconfig.json` | Estende o raiz; adiciona `node` aos tipos; inclui `../src`, `./` e `../vite.config.ts` |
-| `vite.config.ts` | Apenas `test.include: ['tests/**/*.test.ts']`; sem `base`, plugins ou aliases |
+| `tests/tsconfig.json` | Estende o raiz; adiciona `node` aos tipos e `allowImportingTsExtensions` (o `vite.config.ts` importa `./scripts/sw-plugin.ts` com extensão, como pede o carregador nativo de config do Vite); inclui `../src`, `./` e `../vite.config.ts` |
+| `vite.config.ts` | O plugin do service worker (`scripts/sw-plugin.ts`), proxies opcionais de sincronização/treinador e `test.include: ['tests/**/*.test.ts']`; sem `base` nem aliases |
 | `.gitignore` | `node_modules`, `dist` |
 | `.dockerignore` | `node_modules`, `dist`, `.git`, `.github`, `docs`, `deploy`, `*.md` e os próprios arquivos Docker |
 
@@ -56,7 +56,7 @@ Particularidade: o worker do MapLibre é importado como `maplibre-gl/dist/maplib
 
 ## Build
 
-`npm run build` gera `dist/` com `index.html` e `assets/`. Cada tela vira um chunk separado (imports dinâmicos em `src/app/router.ts`).
+`npm run build` gera `dist/` com `index.html`, `assets/`, o conteúdo de `public/` (manifesto e ícones) e `sw.js`, o service worker com a lista de todos os outros arquivos ([overview.md](../architecture/overview.md#app-instalável-e-service-worker-srcpwa)). Cada tela vira um chunk separado (imports dinâmicos em `src/app/router.ts`).
 
 ## Implantação
 
@@ -67,7 +67,9 @@ O app é 100 % estático: qualquer host de arquivos serve (GitHub Pages, Netlify
 | Caminho base | `vite.config.ts` não define `base`, então vale o padrão `/`: os assets são referenciados como `/assets/...`. Para publicar em subcaminho (ex.: `usuario.github.io/lapwing/`), defina `base` no config ou rode `npm run build -- --base=/lapwing/` (no Docker: build arg `BASE_PATH`) |
 | Rotas | Roteamento por hash (`#/history`): não precisa de regra de rewrite no servidor |
 | HTTPS | Recomendado; `crypto.randomUUID` e outras APIs exigem contexto seguro (há fallback para `newId`) |
-| Cache | Arquivos em `assets/` têm hash no nome; `index.html` não deve ficar em cache longo |
+| Cache | Arquivos em `assets/` têm hash no nome (podem ser `immutable`); `index.html`, `sw.js`, `manifest.webmanifest` e `icons/` não podem ficar em cache longo (`no-cache`), senão o app aberto ou instalado não vê o deploy |
+| Manifesto | Sirva `manifest.webmanifest` como `application/manifest+json` (o nginx não conhece a extensão: ver `docker/nginx.conf`) |
+| Service worker | Só funciona em HTTPS (ou `localhost`); sem ele o app funciona, mas não instala nem abre offline |
 | Backend | Nenhum. Os dados ficam no navegador de cada usuário, por origem (domínio + porta) |
 
 ### Strava em produção

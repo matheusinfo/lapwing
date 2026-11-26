@@ -26,6 +26,7 @@ npm test -- tests/geo.test.ts                                # um arquivo
 npm test -- tests/training-screen.test.ts -t "matches a run" # um teste pelo nome
 npx vitest                                                   # modo watch
 npm run fixtures -- 2026-10-31                               # fixtures até essa data (padrão 2026-10-31)
+node scripts/make-icons.mjs                                  # regera public/icons/*.png a partir de icon.svg (usa o Chrome headless; CHROME=… escolhe outro)
 ```
 
 Não há formatter: o lint só aponta prováveis erros, nunca reformata o código. Exceções pontuais vão com `// eslint-disable-next-line <regra> -- motivo`.

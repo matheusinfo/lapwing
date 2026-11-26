@@ -3,7 +3,7 @@
 
 > **Árvore:** [docs](../README.md) › [features](README.md) › analysis
 > **Resumo:** Importe arquivos GPX, FIT ou TCX (também `.gz`) de qualquer relógio, ou o arquivo `.zip` completo exportado do Strava, e veja um relatório completo de cada corrida.
-> **Tela:** `#/activity` (importar e listar) e `#/activity/<id>` (relatório) · **Código:** `src/screens/activity/`, `src/data/import.ts`, `src/data/strava-archive.ts`
+> **Tela:** `#/activity` (importar e listar) e `#/activity/<id>` (relatório) · **Código:** `src/screens/activity/`, `src/data/import.ts`, `src/data/strava-archive.ts`, `src/pwa/shared-files.ts`
 
 ## Para que serve
 
@@ -58,6 +58,15 @@ O app mostra este passo a passo em **Como trazer minhas corridas do Strava?**:
 No Garmin Connect (site), abra a atividade e procure a opção de exportar no menu da atividade. O arquivo original (FIT), o TCX e o GPX servem; se o download vier em `.zip`, pode soltar o `.zip` direto.
 
 Prefere não baixar arquivos? Se você é assinante do Strava, conecte o Strava em **Ajustes** e sincronize ([settings/strava.md](settings/strava.md)).
+
+### Receber arquivos de outros apps (app instalado)
+
+Com o Lapwing [instalado](../getting-started/install-app.md):
+
+- **Android:** em outro app (por exemplo **Arquivos**), toque em **Compartilhar** num `.fit`, `.gpx`, `.tcx`, `.zip` ou `.gz` e escolha **Lapwing**.
+- **Computador (Chrome ou Edge):** clique com o botão direito no arquivo e escolha **Abrir com → Lapwing**.
+
+O app abre em **Análise** e faz a mesma importação de quando você solta os arquivos: mesma barra de progresso, mesmo **Resultado da importação**, e com um arquivo só abre direto o relatório. Arquivos sem extensão (alguns apps compartilham assim) também servem: o app reconhece o formato pelo conteúdo. Os arquivos recebidos são apagados do aparelho quando a importação termina. Se nada chegar, aparece **Não foi possível receber os arquivos compartilhados. Compartilhe de novo ou solte-os aqui.**
 
 ### O que acontece com cada atividade
 

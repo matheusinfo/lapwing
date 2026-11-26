@@ -3,7 +3,7 @@
 
 > **Árvore:** [docs](../README.md) › [getting-started](README.md) › docker
 > **Resumo:** Subir o Lapwing num servidor (ou no seu computador) com Docker, sem instalar o Node: build, Docker Compose, porta, subpasta, HTTPS e atualização.
-> **Código:** `Dockerfile`, `compose.yaml`, `docker/nginx.conf`, `.dockerignore`
+> **Código:** `Dockerfile`, `compose.yaml`, `docker/nginx.conf`, `.dockerignore`, `public/`
 
 ## Do que você precisa
 
@@ -72,7 +72,7 @@ Com `LAPWING_BASE_PATH=/lapwing/`, o app responde em `http://servidor:8080/lapwi
 
 ## HTTPS e proxy reverso
 
-O container fala só HTTP. Em produção, coloque um proxy reverso na frente para ter **HTTPS**, que é recomendado (alguns recursos do navegador exigem contexto seguro). Exemplo mínimo com o [Caddy](https://caddyserver.com/), que emite o certificado sozinho:
+O container fala só HTTP. Em produção, coloque um proxy reverso na frente para ter **HTTPS**, que é recomendado (alguns recursos do navegador exigem contexto seguro). Sem HTTPS (fora de `localhost`) o app funciona, mas não pode ser [instalado](install-app.md) nem usado offline, porque o navegador não ativa o service worker. Exemplo mínimo com o [Caddy](https://caddyserver.com/), que emite o certificado sozinho:
 
 ```caddyfile
 lapwing.exemplo.com {
@@ -110,7 +110,10 @@ O que o `docker/nginx.conf` faz:
 |---|---|
 | `/healthz` | Responde `ok`; usado pelo `HEALTHCHECK` da imagem |
 | `…/assets/*` | Cache de 1 ano (`immutable`), porque os nomes têm hash. Arquivos `.mjs` (worker do MapLibre) saem como JavaScript |
-| demais (`index.html`) | `Cache-Control: no-cache`, para o navegador pegar a versão nova logo após um deploy |
+| `…/sw.js` | `Cache-Control: no-cache`: o service worker é revalidado a cada verificação, então a versão nova chega aos apps abertos e instalados ([instalar o app](install-app.md)) |
+| `…/manifest.webmanifest` | `Content-Type: application/manifest+json` (o `mime.types` do nginx não conhece a extensão) e `no-cache` |
+| `…/share-target` | Se um compartilhamento chegar ao servidor (o service worker não atendeu, ex.: dados do site apagados), redireciona (303) para `#/activity?shared=0`, que avisa na tela |
+| demais (`index.html`, `icons/`) | `Cache-Control: no-cache`, para o navegador pegar a versão nova logo após um deploy |
 | tudo | gzip, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, sem versão do nginx nos cabeçalhos |
 
 Não há regra de fallback de SPA: o app usa rotas com `#` (`#/history`), e o retorno do Strava (`/?state=…&code=…`) cai no próprio `index.html`.
@@ -129,7 +132,8 @@ O `.dockerignore` deixa fora do build `node_modules`, `dist`, `.git`, `docs`, `d
 | Página em branco numa subpasta | O `BASE_PATH` do build não bate com o caminho do endereço. Ajuste `LAPWING_BASE_PATH` e rode `docker compose up -d --build`. |
 | Log mostra `can not modify /etc/nginx/conf.d/default.conf (read-only file system?)` | Aviso normal com o sistema de arquivos somente leitura. Pode ignorar. |
 | O mapa fica em branco | O mapa é baixado da internet pelo navegador de quem usa (OpenFreeMap), não pelo servidor. Confira a conexão de quem está acessando. |
-| Mudei o código e nada mudou | Use `--build` no `docker compose up`, e recarregue a página. |
+| Mudei o código e nada mudou | Use `--build` no `docker compose up`. A página aberta mostra **Nova versão disponível → Atualizar** (ou recarregue). |
+| Atrás de outro proxy/CDN, o app nunca vê a versão nova | O proxy não pode guardar `sw.js`, `index.html` nem o manifesto em cache longo; deixe passar o `Cache-Control: no-cache` do container. Só `assets/` pode ser `immutable`. |
 
 ## Veja também
 

@@ -36,6 +36,8 @@
 | Lógica com banco simulado | `backup`, `gear`, `sync` | Node |
 | Lógica com banco simulado e `localStorage` | `routes-library` (helpers de `data/routes.ts`, migração do rascunho, `OpenRoute`), `coach-routes` (ferramentas de rota do treinador) | jsdom |
 | Telas montadas | `activity-screen`, `activity-report-shoe`, `compare-screen`, `gear-screen`, `history-filters-screen`, `insights-screen`, `backup-section`, `strava-section`, `routes-screen` | jsdom |
+| App instalável (lógica pura e build) | `pwa-sw` (`routeRequest` na raiz e em subcaminho, caches, share target), `pwa-build` (plugin: `sw.js` lista todos os arquivos e o build id só muda com o conteúdo; manifesto e ícones), `pwa-shared` (arquivos compartilhados num Cache API em memória) | Node |
+| App instalável (página) | `pwa-update` (fluxo de atualização com workers e registro falsos, `shouldAutoUpdate`, aviso em en/pt-BR), `pwa-share-import` (tela Análise recebendo arquivos compartilhados) | jsdom |
 
 Os nomes `*-screen.test.ts` nem sempre montam a tela: `history-screen.test.ts` e `training-screen.test.ts` testam funções puras dessas telas. `gear.test.ts` e `gear-screen.test.ts` cobrem a tela de tênis e a regra do tênis padrão (`shoeForImport`); `activity-report-shoe.test.ts` monta só o relatório, com mapa e gráficos trocados por dublês, para testar o seletor de tênis.
 

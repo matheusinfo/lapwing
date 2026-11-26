@@ -72,11 +72,11 @@ Sem nenhuma corrida, plano ou meta, a tela mostra **Boas-vindas ao Lapwing** com
 
 ### Tela aberta o dia todo
 
-Se a tela fica aberta (por exemplo, num tablet ou num display na parede), ela passa sozinha para o dia seguinte depois da meia-noite. Ela também se atualiza quando você importa uma corrida ou muda um plano, uma meta, um tênis ou um ajuste, inclusive em outra aba.
+Se a tela fica aberta (por exemplo, num tablet ou num display na parede), ela passa sozinha para o dia seguinte depois da meia-noite. Ela também se atualiza quando você importa uma corrida ou muda um plano, uma meta, um tênis ou um ajuste, inclusive em outra aba. Quando sai uma versão nova do Lapwing, a tela **Hoje** se atualiza sozinha depois de 5 minutos sem ninguém tocar (ou ao ir para segundo plano), sem precisar do botão **Atualizar** ([como chegam as atualizações](../getting-started/install-app.md#como-chegam-as-atualizações)).
 
 ## Dicas
 
-- Deixe a tela **Hoje** como favorito do navegador ou ícone na tela inicial do celular: é o atalho para o dia de treino.
+- [Instale o Lapwing](../getting-started/install-app.md) no celular ou no computador: o app abre direto em **Hoje**, que vira o atalho para o dia de treino, e funciona sem internet.
 - Registre a PSE logo depois de importar a corrida. Leva 2 segundos e deixa os alertas mais certos.
 
 ## Perguntas comuns
