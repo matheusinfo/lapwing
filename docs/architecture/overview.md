@@ -13,7 +13,7 @@
 |---|---|
 | `nav#app-nav` | Menu lateral/inferior; `.nav-items` é preenchido por `renderNav()` a partir de `NAV_ITEMS` |
 | `button#theme-toggle` | Alterna o tema em ciclo `system → light → dark` |
-| `select#lang` | Idioma (`en` / `pt-BR`), chama `setLang()` |
+| `select#lang` | Idioma (`en` / `pt-BR`), chama `setLang()`; o rótulo acessível vem de `data-i18n-title="language"` (**Language** / **Idioma**) e o valor acompanha `onLangChange` (inclusive quando a restauração de backup troca o idioma) |
 | `main#app-main` | Recebe a tela ativa dentro de um `div.screen` |
 | `div#toast` | Alvo de `showToast()` |
 | `<script>` inline | Aplica o tema salvo antes da primeira pintura (ver [theming.md](theming.md)) |

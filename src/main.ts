@@ -26,7 +26,12 @@ const langSelect = document.getElementById('lang') as HTMLSelectElement;
 langSelect.value = getLang();
 langSelect.addEventListener('change', () => setLang(langSelect.value as Lang));
 document.documentElement.lang = getLang();
-onLangChange(() => translateDom(nav, t));
+// The nav texts and the language select's own label (data-i18n-title). The
+// language can also change from elsewhere (a backup restore): keep the select on it.
+onLangChange(() => {
+  langSelect.value = getLang();
+  translateDom(nav, t);
+});
 
 // ---- Theme button: cycles System → Light → Dark ----
 
