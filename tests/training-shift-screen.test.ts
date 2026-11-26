@@ -1,0 +1,330 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Activity } from '../src/data/types';
+import type { PlannedWorkout, TrainingPlan } from '../src/screens/training/types';
+
+// ---- In-memory stand-ins for IndexedDB, Chart.js and toasts ----
+
+const store: Record<string, { id: string }[]> = {};
+const dataListeners = new Set<(s: string) => void>();
+const toasts: string[] = [];
+/** Every write, to check that a change is made in one. */
+const writes: { fn: string; puts: string[]; removes: string[] }[] = [];
+
+const putInto = (name: string, values: { id: string }[]) => {
+  const list = store[name] ?? (store[name] = []);
+  for (const v of values) {
+    const i = list.findIndex((x) => x.id === v.id);
+    if (i >= 0) list[i] = structuredClone(v);
+    else list.push(structuredClone(v));
+  }
+};
+
+vi.mock('../src/data/db', () => ({
+  listActivities: async () => [...((store.activities ?? []) as Activity[])],
+  getAll: async (name: string) => structuredClone(store[name] ?? []),
+  putMany: async (name: string, values: { id: string }[]) => {
+    writes.push({ fn: 'putMany', puts: values.map((v) => v.id), removes: [] });
+    putInto(name, values);
+    dataListeners.forEach((fn) => fn(name));
+  },
+  putAndRemove: async (name: string, values: { id: string }[], ids: string[]) => {
+    writes.push({ fn: 'putAndRemove', puts: values.map((v) => v.id), removes: ids });
+    putInto(name, values);
+    store[name] = store[name].filter((x) => !ids.includes(x.id));
+    dataListeners.forEach((fn) => fn(name));
+  },
+  put: async () => {},
+  remove: async () => {},
+  newId: () => 'new',
+  onDataChange: (fn: (s: string) => void) => {
+    dataListeners.add(fn);
+    return () => dataListeners.delete(fn);
+  },
+}));
+vi.mock('../src/screens/training/chart', () => ({ weeklyChart: () => ({ destroy() {} }) }));
+vi.mock('../src/ui/toast', () => ({ showToast: (m: string) => toasts.push(m) }));
+vi.mock('../src/ui/confirm', () => ({ confirmDialog: async () => true }));
+
+const { mount } = await import('../src/screens/training');
+const { setLang } = await import('../src/i18n');
+
+// ---- Fixtures: week of Mon 12 Oct 2026, race on Sunday 18 ----
+
+const WEEK = '2026-10-12';
+const local = (date: string, hour: number) => {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d, hour).getTime();
+};
+const monRun: Activity = {
+  id: 'mon-run',
+  name: 'Morning run',
+  type: 'run',
+  startTime: local('2026-10-12', 7),
+  hasStartTime: true,
+  fileName: 'x.gpx',
+  importedAt: 0,
+  summary: {
+    distance: 8100,
+    elapsedTime: 2900,
+    movingTime: 2900,
+    avgPace: 358,
+    elevationGain: 0,
+    elevationLoss: 0,
+    has: { time: true, ele: false, hr: false, cad: false, temp: false, power: false },
+    bounds: [[0, 0], [0, 0]],
+  },
+};
+const plan: TrainingPlan = { id: 'p', name: 'Half', goal: 'half', createdAt: 1, raceDate: '2026-10-18' };
+const wo = (id: string, date: string, kind: PlannedWorkout['kind'], km?: number): PlannedWorkout => ({
+  id, planId: 'p', date, kind, title: '', ...(km ? { distance: km * 1000 } : {}),
+});
+const saved = (id: string) => store.workouts.find((w) => w.id === id) as PlannedWorkout | undefined;
+
+// jsdom has no DragEvent/DataTransfer: plain events with a fake dataTransfer.
+function drag(type: string, target: Element): Event {
+  const e = new Event(type, { bubbles: true, cancelable: true });
+  const data = new Map<string, string>();
+  Object.defineProperty(e, 'dataTransfer', {
+    value: { setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? '', effectAllowed: '', dropEffect: '' },
+  });
+  target.dispatchEvent(e);
+  return e;
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+let root: HTMLElement;
+let cleanup: (() => void) | void;
+
+beforeAll(() => {
+  setLang('en');
+  const proto = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
+  if (typeof proto.showModal !== 'function') {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+  }
+  if (typeof proto.close !== 'function') {
+    proto.close = function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+  }
+});
+beforeEach(async () => {
+  toasts.length = 0;
+  writes.length = 0;
+  localStorage.clear();
+  store.plans = [structuredClone(plan)];
+  store.workouts = [
+    wo('rest-mon', '2026-10-12', 'rest'),
+    wo('easy-tue', '2026-10-13', 'easy', 8),
+    wo('tempo-thu', '2026-10-15', 'tempo', 6),
+    wo('easy-sat', '2026-10-17', 'easy', 5),
+    wo('race-sun', '2026-10-18', 'race', 21.1),
+  ];
+  store.activities = [monRun];
+  location.hash = `#/training?week=${WEEK}`;
+  root = document.createElement('div');
+  document.body.append(root);
+  cleanup = mount(root, {});
+  await flush();
+});
+afterEach(() => {
+  if (typeof cleanup === 'function') cleanup();
+  root.remove();
+});
+
+const chip = (id: string) => root.querySelector<HTMLElement>(`.trn-wo[data-drop="${id}"]`)!;
+const day = (date: string) => root.querySelector<HTMLElement>(`.trn-day[data-day="${date}"]`)!;
+const undoBar = () => root.querySelector<HTMLElement>('.trn-undo')!;
+const reload = async () => {
+  dataListeners.forEach((fn) => fn('workouts'));
+  await flush();
+};
+
+describe('drag a workout to another day', () => {
+  it('moves it, and undo puts it back', async () => {
+    const tue = chip('easy-tue');
+    expect(tue.draggable).toBe(true);
+    expect(tue.dataset.move).toBe('easy-tue');
+
+    drag('dragstart', tue);
+    expect(root.querySelector('.trn-page')!.classList.contains('trn-moving')).toBe(true);
+    // Its own day is not a target; another day is, wherever the pointer is on it.
+    expect(drag('dragover', day('2026-10-13')).defaultPrevented).toBe(false);
+    const over = drag('dragover', day('2026-10-16').querySelector('.trn-day-head')!);
+    expect(over.defaultPrevented).toBe(true);
+    expect(day('2026-10-16').classList.contains('is-drop-target')).toBe(true);
+    drag('drop', day('2026-10-16'));
+    await flush();
+
+    expect(saved('easy-tue')!.date).toBe('2026-10-16');
+    expect(writes).toEqual([{ fn: 'putMany', puts: ['easy-tue'], removes: [] }]);
+    expect(day('2026-10-16').querySelector('[data-move="easy-tue"]')).not.toBeNull();
+    expect(root.querySelector('.trn-page')!.classList.contains('trn-moving')).toBe(false);
+    expect(undoBar().hidden).toBe(false);
+    expect(undoBar().textContent).toContain('“Easy run” moved to');
+
+    undoBar().querySelector('button')!.click();
+    await flush();
+    expect(saved('easy-tue')!.date).toBe('2026-10-13');
+    expect(undoBar().hidden).toBe(true);
+    expect(toasts.at(-1)).toBe('Change undone.');
+  });
+
+  it('drops onto the day even over another workout, without linking anything', async () => {
+    drag('dragstart', chip('easy-tue'));
+    drag('dragover', chip('tempo-thu').querySelector('.trn-wo-title')!);
+    // The day is highlighted, not the workout under the pointer.
+    expect(day('2026-10-15').classList.contains('is-drop-target')).toBe(true);
+    expect(chip('tempo-thu').classList.contains('is-drop-target')).toBe(false);
+    drag('drop', chip('tempo-thu'));
+    await flush();
+    expect(saved('easy-tue')!.date).toBe('2026-10-15');
+    expect(saved('tempo-thu')).toEqual(wo('tempo-thu', '2026-10-15', 'tempo', 6));
+  });
+
+  it('matches a run on the new day automatically', async () => {
+    // The easy run was done on Monday: move the workout there.
+    drag('dragstart', chip('easy-tue'));
+    drag('drop', day('2026-10-12'));
+    await flush();
+    expect(chip('easy-tue').classList.contains('trn-st-done')).toBe(true);
+    expect(root.querySelector('.trn-extra')).toBeNull();
+    // Done now, so it no longer moves.
+    expect(chip('easy-tue').draggable).toBe(false);
+  });
+
+  it('only drags workouts with nothing recorded, and not the race', async () => {
+    (store.workouts[1] as PlannedWorkout).status = 'done';
+    (store.workouts[2] as PlannedWorkout).linkedActivityId = 'mon-run';
+    await reload();
+    for (const id of ['easy-tue', 'tempo-thu', 'race-sun']) expect(chip(id).hasAttribute('data-move'), id).toBe(false);
+    expect(chip('easy-sat').dataset.move).toBe('easy-sat');
+    // Rest days can be moved too.
+    expect(root.querySelector('.trn-kind-rest')!.getAttribute('data-move')).toBe('rest-mon');
+  });
+
+  it('keeps runs and workouts apart', async () => {
+    // A run dropped on an empty day links nothing and moves nothing.
+    drag('dragstart', root.querySelector('.trn-extra[data-run="mon-run"]')!);
+    expect(drag('dragover', day('2026-10-14')).defaultPrevented).toBe(false);
+    drag('drop', day('2026-10-14'));
+    await flush();
+    expect(writes).toEqual([]);
+    // A dragged workout never links a run, even dropped on a workout.
+    drag('dragstart', chip('easy-sat'));
+    drag('drop', chip('easy-tue'));
+    await flush();
+    expect(saved('easy-tue')!.linkedActivityId).toBeUndefined();
+    expect(saved('easy-sat')!.date).toBe('2026-10-13');
+  });
+
+  it('moves a workout to the other week in the 2-week view', async () => {
+    root.querySelector<HTMLElement>('[data-action="week-span"][data-span="2"]')!.click();
+    drag('dragstart', chip('easy-sat'));
+    drag('drop', day('2026-10-20'));
+    await flush();
+    expect(saved('easy-sat')!.date).toBe('2026-10-20');
+    expect(day('2026-10-20').querySelector('[data-move="easy-sat"]')).not.toBeNull();
+  });
+});
+
+describe('shift workouts', () => {
+  const dialog = () => root.querySelector<HTMLDialogElement>('.trn-dialog')!;
+  const input = (name: string) => dialog().querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+  const setInputs = (from: string, days: string) => {
+    input('from').value = from;
+    input('days').value = days;
+    input('days').dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const submit = async () => {
+    dialog().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    await flush();
+  };
+  const open = () => root.querySelector<HTMLElement>('[data-action="shift-plan"]')!.click();
+
+  it('previews the change, skips what no longer fits before the race and undoes it in one write', async () => {
+    // Done by hand: stays where it is.
+    (store.workouts[2] as PlannedWorkout).status = 'done';
+    await reload();
+    open();
+    expect(dialog().open).toBe(true);
+    expect(dialog().querySelector('h2')!.textContent).toBe('Shift workouts');
+
+    setInputs('2026-10-13', '2');
+    const preview = dialog().querySelector('.trn-shift-preview')!;
+    const rows = [...preview.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent!.trim()));
+    // Moves: Tuesday → Thursday. Saturday would reach Monday, past the race.
+    expect(rows).toHaveLength(2);
+    expect(rows[0][0]).toBe('Easy run');
+    expect(preview.querySelector('.trn-shift-unfit h3')!.textContent).toContain('Would reach race day');
+    expect(preview.querySelector('.trn-shift-fixed')!.textContent).toContain('1');
+    expect(preview.querySelector<HTMLInputElement>('input[name="unfit"]:checked')!.value).toBe('skip');
+
+    await submit();
+    expect(dialog().open).toBe(false);
+    expect(writes).toEqual([{ fn: 'putMany', puts: ['easy-tue', 'easy-sat'], removes: [] }]);
+    expect(saved('easy-tue')!.date).toBe('2026-10-15');
+    expect(saved('easy-sat')).toMatchObject({ date: '2026-10-17', status: 'skipped' });
+    expect(saved('tempo-thu')!.date).toBe('2026-10-15');
+    expect(saved('race-sun')!.date).toBe('2026-10-18');
+    expect(undoBar().textContent).toContain('Workouts moved: 1.');
+
+    undoBar().querySelector('button')!.click();
+    await flush();
+    expect(writes).toHaveLength(2);
+    expect(saved('easy-tue')!.date).toBe('2026-10-13');
+    expect('status' in saved('easy-sat')!).toBe(false);
+  });
+
+  it('can remove the workouts that do not fit, atomically', async () => {
+    open();
+    setInputs('2026-10-13', '1');
+    const remove = dialog().querySelector<HTMLInputElement>('input[name="unfit"][value="remove"]')!;
+    remove.checked = true;
+    remove.dispatchEvent(new Event('change', { bubbles: true }));
+    await submit();
+    // Rest Monday is before the start; Tue→Wed, Thu→Fri; Saturday would land on race day.
+    expect(writes).toEqual([{ fn: 'putAndRemove', puts: ['easy-tue', 'tempo-thu'], removes: ['easy-sat'] }]);
+    expect(saved('easy-sat')).toBeUndefined();
+
+    undoBar().querySelector('button')!.click();
+    await flush();
+    expect(saved('easy-sat')).toEqual(wo('easy-sat', '2026-10-17', 'easy', 5));
+  });
+
+  it('needs a whole number of days other than 0', () => {
+    open();
+    const submitBtn = dialog().querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    for (const days of ['0', '1.5', '']) {
+      setInputs('2026-10-13', days);
+      expect(submitBtn.disabled, days).toBe(true);
+      expect(dialog().querySelector('.trn-shift-preview')!.textContent).toContain('whole number of days');
+    }
+    // Nothing left to move after the race.
+    setInputs('2026-10-19', '3');
+    expect(submitBtn.disabled).toBe(true);
+    expect(dialog().querySelector('.trn-shift-preview')!.textContent).toContain('No workout to move');
+  });
+
+  it('is not offered on a completed plan, and nothing can be dragged there', async () => {
+    (store.plans[0] as TrainingPlan).completedAt = Date.now();
+    dataListeners.forEach((fn) => fn('plans'));
+    await flush();
+    expect(root.querySelector('[data-action="shift-plan"]')).toBeNull();
+    expect(root.querySelector('[data-move]')).toBeNull();
+    expect(root.querySelector('[data-day]')).toBeNull();
+  });
+
+  it('hides the undo bar on unmount', async () => {
+    drag('dragstart', chip('easy-tue'));
+    drag('drop', day('2026-10-14'));
+    await flush();
+    expect(undoBar().hidden).toBe(false);
+    if (typeof cleanup === 'function') cleanup();
+    cleanup = undefined;
+    expect(undoBar().hidden).toBe(true);
+  });
+});

@@ -530,6 +530,101 @@
   background: var(--accent-soft);
 }
 
+/* Drag a workout (not done yet) onto another day to move it. */
+.trn-wo[draggable='true'] {
+  cursor: grab;
+}
+.trn-wo.is-dragging {
+  opacity: 0.45;
+}
+.trn-moving .trn-day[data-day]:not(:has(.is-dragging)) {
+  outline: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: -1px;
+}
+.trn-moving .trn-day[data-day].is-drop-target {
+  background: var(--accent-soft);
+  outline: 2px solid var(--accent);
+}
+
+/* "Undo" after moving workouts, where the toast shows. */
+.trn-undo {
+  position: fixed;
+  left: 50%;
+  bottom: 90px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 8px 8px 8px 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+.trn-undo[hidden] {
+  display: none;
+}
+.trn-undo .btn {
+  flex: none;
+}
+@media (max-width: 640px) {
+  .trn-undo {
+    bottom: calc(var(--nav-height) + 84px);
+  }
+}
+
+/* ---- Shift workouts dialog ---- */
+
+.trn-shift-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.trn-shift-preview p {
+  margin: 0;
+}
+.trn-shift-head {
+  margin: 0;
+  font-size: 14px;
+}
+.trn-shift-unfit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-line);
+  border-radius: 10px;
+}
+.trn-shift-unfit .trn-shift-head {
+  color: var(--warn-ink);
+}
+.trn-shift-unfit .trn-preview-table {
+  max-height: 160px;
+  background: var(--surface);
+}
+.trn-shift-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.trn-shift-choice legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.trn-shift-choice .trn-check {
+  font-weight: 400;
+}
+
 /* ---- Chart ---- */
 
 .trn-chart {
@@ -928,6 +1023,10 @@
   }
   .trn-plan-select {
     flex: 1 1 100%;
+  }
+  /* "Shift workouts" keeps only its icon on phones (the name stays in aria-label). */
+  .trn-plan-shift span {
+    display: none;
   }
   .trn-plan-select select {
     flex: 1;

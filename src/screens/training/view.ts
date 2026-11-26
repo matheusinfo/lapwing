@@ -6,6 +6,7 @@ import { addDays, dateToMs, localDateOf, weekStart } from './dates';
 import { t } from './i18n';
 import { canHoldRun, canToggleDone, manualDoneDistance, plannedDistance, type MatchResult, type WorkoutResult } from './matching';
 import type { PlanProgress, WeekVolume } from './progress';
+import { isMovable } from './shift';
 import { estimateStep, flattenSteps, OPEN_STEP_SECONDS, stepKindLabel, stepsSummary, stepText } from './structure';
 import { PLAN_GOALS, WORKOUT_KINDS, type PlannedWorkout, type TrainingPlan, type WorkoutKind, type WorkoutStatus, type WorkoutStep } from './types';
 
@@ -25,6 +26,7 @@ const ICONS = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
   reopen: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+  shift: '<path d="M3 12h13"/><path d="m12 7 5 5-5 5"/><path d="M21 5v14"/>',
 };
 export const icon = (name: keyof typeof ICONS) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -149,6 +151,7 @@ export function planCard(plans: TrainingPlan[], plan: TrainingPlan, progress: Pl
         ${status}
         <div class="trn-plan-actions">
           ${toggle}
+          ${completed ? '' : `<button class="btn ghost small trn-plan-shift" type="button" data-action="shift-plan" title="${esc(t('shiftPlanHint'))}" aria-label="${esc(t('shiftPlan'))}">${icon('shift')}<span>${t('shiftPlan')}</span></button>`}
           ${completed ? '' : `<button class="btn ghost small" type="button" data-action="edit-plan" title="${t('editPlan')}" aria-label="${t('editPlan')}">${icon('edit')}</button>`}
           <button class="btn ghost small" type="button" data-action="export" title="${t('exportPlan')}" aria-label="${t('exportPlan')}">${icon('download')}</button>
           <button class="btn ghost small danger" type="button" data-action="delete-plan" title="${t('deletePlan')}" aria-label="${t('deletePlan')}">${icon('trash')}</button>
@@ -274,8 +277,10 @@ function workoutChip(r: WorkoutResult, today: string, readOnly: boolean): string
     ? `<a class="trn-run" href="#/activity/${encodeURIComponent(r.activity.id)}"${runAttrs(r.activity, readOnly)}>${icon('check')}${esc(runText(r.activity))}</a>`
     : '';
   const drop = canHoldRun(w) && !readOnly ? ` data-drop="${esc(w.id)}"` : '';
+  // Dragged to another day to move it, while nothing is recorded for it.
+  const move = !readOnly && isMovable(r) ? ` draggable="true" data-move="${esc(w.id)}" title="${esc(t('dragWorkoutHint'))}"` : '';
   return `
-    <div class="trn-wo trn-kind-${w.kind} trn-st-${r.status}"${drop}>
+    <div class="trn-wo trn-kind-${w.kind} trn-st-${r.status}"${drop}${move}>
       <button class="trn-wo-main" type="button" data-action="edit-workout" data-id="${esc(w.id)}" title="${t(readOnly ? 'viewWorkout' : 'editWorkout')}">
         <span class="trn-wo-kind">${kindLabel(w.kind)}</span>
         <span class="trn-wo-title">${esc(workoutTitle(w))}</span>
@@ -324,9 +329,11 @@ export function weekCard(d: WeekData): string {
     const holders = readOnly ? [] : results.filter((r) => canHoldRun(r.workout));
     const dayTarget = holders.find((r) => !r.activity) ?? holders[0];
     const dayDrop = dayTarget ? ` data-drop="${esc(dayTarget.workout.id)}"` : '';
+    // Where a dragged workout lands.
+    const dayAttr = readOnly ? '' : ` data-day="${date}"`;
     const longDate = new Intl.DateTimeFormat(getLang(), { weekday: 'long', day: 'numeric', month: 'long' }).format(dateToMs(date));
     dayHtml.push(`
-      <div class="${classes}"${dayDrop}>
+      <div class="${classes}"${dayDrop}${dayAttr}>
         <div class="trn-day-head">
           <span class="trn-day-name">${esc(weekdayName(date))}</span>
           <span class="trn-day-num">${esc(shortDate(date))}</span>

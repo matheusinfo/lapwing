@@ -14,6 +14,8 @@ import { openExportDialog, openGeneratorDialog, openImportDialog, openPlanDialog
 import { t } from './i18n';
 import { activitiesForPlan, linkRunTo, matchWorkouts, setManualDone } from './matching';
 import { computeProgress } from './progress';
+import { isMovable, moveWorkout } from './shift';
+import { openShiftDialog } from './shift-dialog';
 import { easyPaceOf } from './structure';
 import type { PlannedWorkout, TrainingPlan } from './types';
 import { chartCard, compareCard, emptyState, header, planCard, shortDate, WEEK_SPANS, weekCard, workoutTitle, type WeekSpan } from './view';
@@ -22,6 +24,10 @@ import { confirmDialog } from '../../ui/confirm';
 const WEEK_SPAN_KEY = 'lapwing:training:week-span';
 /** dataTransfer type of a run dragged in the week view. */
 const RUN_MIME = 'application/x-lapwing-run';
+/** dataTransfer type of a workout dragged to another day. */
+const WORKOUT_MIME = 'application/x-lapwing-workout';
+/** How long "Undo" stays offered after moving workouts (ms). */
+const UNDO_MS = 8000;
 
 function downloadText(text: string, fileName: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -56,9 +62,11 @@ function saveWeekSpan(n: WeekSpan): void {
 /** Training plans: create, generate, import, and follow progress against imported runs. */
 export const mount: ScreenMount = (root) => {
   root.classList.add('trn-root');
-  root.innerHTML = `<div class="page trn-page"><p class="screen-message">…</p></div><dialog class="trn-dialog"></dialog>`;
+  root.innerHTML = `<div class="page trn-page"><p class="screen-message">…</p></div><dialog class="trn-dialog"></dialog>
+    <div class="trn-undo" role="status" hidden><span></span><button class="btn small" type="button"></button></div>`;
   const page = root.querySelector<HTMLElement>('.trn-page')!;
   const dialog = root.querySelector<HTMLDialogElement>('.trn-dialog')!;
+  const undoBar = root.querySelector<HTMLElement>('.trn-undo')!;
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close(); // Click on the backdrop.
   });
@@ -71,6 +79,7 @@ export const mount: ScreenMount = (root) => {
   let chart: Chart | null = null;
   let loadId = 0;
   let loaded = false;
+  let disposed = false;
 
   const today = () => todayDate();
   const currentWeek = () => {
@@ -82,6 +91,45 @@ export const mount: ScreenMount = (root) => {
   };
   const activePlan = () => pickActivePlan(plans, activePlanId)!;
   const isCompleted = (plan: TrainingPlan) => plan.completedAt !== undefined;
+  /** The plan's workouts with what was recorded for them (run, status), as the week shows them. */
+  const planResults = (plan: TrainingPlan) => {
+    const own = workouts.filter((w) => w.planId === plan.id);
+    const match = matchWorkouts(own, activitiesForPlan(plan, activities), today());
+    return own.map((w) => match.byWorkout.get(w.id)!);
+  };
+
+  // ---- Undo bar: after moving workouts, put them back as they were with one write ----
+
+  let undoRecords: PlannedWorkout[] | null = null;
+  let undoTimer: number | undefined;
+  const hideUndo = () => {
+    window.clearTimeout(undoTimer);
+    undoRecords = null;
+    undoBar.hidden = true;
+  };
+  const showUndo = (message: string, before: PlannedWorkout[]) => {
+    if (disposed || !before.length) return;
+    undoRecords = before;
+    undoBar.querySelector('span')!.textContent = message;
+    undoBar.querySelector('button')!.textContent = t('undo');
+    undoBar.hidden = false;
+    window.clearTimeout(undoTimer);
+    undoTimer = window.setTimeout(hideUndo, UNDO_MS);
+  };
+  undoBar.querySelector('button')!.addEventListener('click', () => {
+    const records = undoRecords;
+    hideUndo();
+    // Not into a plan deleted or completed since.
+    const plan = records?.length ? plans.find((p) => p.id === records[0].planId) : undefined;
+    if (!records || !plan || isCompleted(plan)) return;
+    putMany('workouts', records).then(
+      () => showToast(t('undone')),
+      (err) => {
+        console.error(err);
+        showToast(String(err), 'error');
+      },
+    );
+  });
 
   const ctx: DialogContext = {
     dialog,
@@ -151,7 +199,7 @@ export const mount: ScreenMount = (root) => {
       getAll<PlannedWorkout>('workouts'),
       listActivities(),
     ]);
-    if (id !== loadId) return;
+    if (disposed || id !== loadId) return;
     plans = p.sort((x, y) => y.createdAt - x.createdAt);
     workouts = w;
     activities = a;
@@ -180,6 +228,14 @@ export const mount: ScreenMount = (root) => {
       if (!ok) return;
       await putMany('plans', [{ ...plan, completedAt: Date.now() }]);
       showToast(t('planCompleted', { name: plan.name }));
+    },
+    'shift-plan': () => {
+      const plan = activePlan();
+      if (isCompleted(plan)) return;
+      openShiftDialog(ctx, plan, {
+        items: () => planResults(plan),
+        onShifted: (before, moved) => showUndo(moved ? t('shiftDone', { n: moved }) : t('shiftUpdated'), before),
+      });
     },
     'reopen-plan': async () => {
       const plan = activePlan();
@@ -265,6 +321,8 @@ export const mount: ScreenMount = (root) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
     const action = el && actions[el.dataset.action!];
     if (!action) return;
+    // Undo is for the last change only; browsing the weeks keeps it.
+    if (!el.dataset.action!.startsWith('week-')) hideUndo();
     Promise.resolve(action(el)).catch((err) => {
       console.error(err);
       showToast(String(err), 'error');
@@ -276,25 +334,34 @@ export const mount: ScreenMount = (root) => {
     render();
   });
 
-  // ---- Drag a run onto a workout (of any day of the week) to link it ----
+  // ---- Drag in the week (1 or 2 weeks shown) ----
+  // A run onto a workout, of any day, links it; a workout onto another day moves it.
+  // The two never mix: each has its own state, dataTransfer type and drop targets.
 
   let draggedRun: string | null = null;
+  let draggedWorkout: { id: string; date: string } | null = null;
   let dropTarget: HTMLElement | null = null;
-  const setDropTarget = (found: HTMLElement | null) => {
-    // Over a day, highlight the workout of that day that will get the run.
-    const el =
-      found?.classList.contains('trn-day')
-        ? [...found.querySelectorAll<HTMLElement>('.trn-wo[data-drop]')].find((c) => c.dataset.drop === found.dataset.drop) ?? found
-        : found;
+  const setDropTarget = (el: HTMLElement | null) => {
     if (el === dropTarget) return;
     dropTarget?.classList.remove('is-drop-target');
     dropTarget = el;
     dropTarget?.classList.add('is-drop-target');
   };
+  /** Over a day, the workout of that day that will get the run. */
+  const runTargetOf = (found: HTMLElement | null) =>
+    found?.classList.contains('trn-day')
+      ? [...found.querySelectorAll<HTMLElement>('.trn-wo[data-drop]')].find((c) => c.dataset.drop === found.dataset.drop) ?? found
+      : found;
+  /** The day a dragged workout would land on (not its own day). */
+  const dayTargetOf = (el: HTMLElement) => {
+    const day = el.closest<HTMLElement>('.trn-day[data-day]');
+    return day && draggedWorkout && day.dataset.day !== draggedWorkout.date ? day : null;
+  };
   const endDrag = () => {
     draggedRun = null;
+    draggedWorkout = null;
     setDropTarget(null);
-    page.classList.remove('trn-dragging');
+    page.classList.remove('trn-dragging', 'trn-moving');
     page.querySelector('.is-dragging')?.classList.remove('is-dragging');
   };
 
@@ -308,19 +375,43 @@ export const mount: ScreenMount = (root) => {
     showToast(t('runLinked', { workout: workoutTitle(target), date: shortDate(target.date) }));
   }
 
+  async function moveTo(workoutId: string, date: string): Promise<void> {
+    const plan = activePlan();
+    if (isCompleted(plan)) return;
+    // Checked again on current data: a run may have been matched meanwhile.
+    const r = planResults(plan).find((x) => x.workout.id === workoutId);
+    if (!r || r.workout.date === date || !isMovable(r)) return;
+    await putMany('workouts', [moveWorkout(r.workout, date)]);
+    showUndo(t('workoutMoved', { workout: workoutTitle(r.workout), date: shortDate(date) }), [r.workout]);
+  }
+
   page.addEventListener('dragstart', (e) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-run]');
+    // The innermost draggable: a run, or a workout chip.
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-run], [data-move]');
     if (!el || !e.dataTransfer) return;
-    draggedRun = el.dataset.run!;
-    e.dataTransfer.setData(RUN_MIME, draggedRun);
+    hideUndo();
     e.dataTransfer.effectAllowed = 'move';
     el.classList.add('is-dragging');
-    page.classList.add('trn-dragging');
+    if (el.dataset.run) {
+      draggedRun = el.dataset.run;
+      e.dataTransfer.setData(RUN_MIME, draggedRun);
+      page.classList.add('trn-dragging');
+    } else {
+      draggedWorkout = { id: el.dataset.move!, date: el.closest<HTMLElement>('.trn-day')?.dataset.day ?? '' };
+      e.dataTransfer.setData(WORKOUT_MIME, draggedWorkout.id);
+      page.classList.add('trn-moving');
+    }
   });
   page.addEventListener('dragover', (e) => {
-    if (!draggedRun) return;
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-drop]');
-    setDropTarget(target);
+    const el = e.target as HTMLElement;
+    let target: HTMLElement | null;
+    if (draggedRun) {
+      target = el.closest<HTMLElement>('[data-drop]');
+      setDropTarget(runTargetOf(target));
+    } else if (draggedWorkout) {
+      target = dayTargetOf(el);
+      setDropTarget(target);
+    } else return;
     if (!target) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
@@ -329,12 +420,18 @@ export const mount: ScreenMount = (root) => {
     if (dropTarget && !dropTarget.contains(e.relatedTarget as Node | null)) setDropTarget(null);
   });
   page.addEventListener('drop', (e) => {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-drop]');
+    const el = e.target as HTMLElement;
     const run = draggedRun;
+    const runTarget = el.closest<HTMLElement>('[data-drop]');
+    const moved = draggedWorkout;
+    const day = moved ? dayTargetOf(el) : null;
     endDrag();
-    if (!run || !target) return;
+    let done: Promise<void> | undefined;
+    if (run && runTarget) done = linkRun(run, runTarget.dataset.drop!);
+    else if (moved && day) done = moveTo(moved.id, day.dataset.day!);
+    if (!done) return;
     e.preventDefault();
-    linkRun(run, target.dataset.drop!).catch((err) => {
+    done.catch((err) => {
       console.error(err);
       showToast(String(err), 'error');
     });
@@ -356,6 +453,8 @@ export const mount: ScreenMount = (root) => {
   });
 
   return () => {
+    disposed = true;
+    hideUndo();
     window.removeEventListener('hashchange', onHash);
     offData();
     offLang();

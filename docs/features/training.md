@@ -2,7 +2,7 @@
 # Treinos — planos, treinos estruturados e exportação
 
 > **Árvore:** [docs](../README.md) › [features](README.md) › training
-> **Resumo:** Crie ou importe um plano de treino, veja cada semana, deixe o app ligar suas corridas aos treinos e mande os treinos para o calendário ou o relógio.
+> **Resumo:** Crie ou importe um plano de treino, veja cada semana, remarque treinos quando perder dias, deixe o app ligar suas corridas aos treinos e mande os treinos para o calendário ou o relógio.
 > **Tela:** `#/training` (semana escolhida: `#/training?week=AAAA-MM-DD`) · **Código:** `src/screens/training/`
 
 ## Para que serve
@@ -23,7 +23,7 @@ Há três jeitos (botões no topo da tela):
 - **Importar**: traga um plano de uma planilha CSV ou de um arquivo JSON. Baixe o **Modelo CSV** ou o **Modelo JSON** para ver o formato. Depois de escolher o arquivo, o app mostra quantos treinos encontrou e quais linhas têm erro; confira **Nome**, **Objetivo** e **Data da prova** e clique em **Importar *N* treinos**.
 - **Plano em branco**: dê um **Nome**, um **Objetivo** e, se quiser, a **Data da prova**. Depois adicione os treinos à mão.
 
-Com mais de um plano, troque entre eles no seletor **Plano**. Os ícones ao lado servem para **Editar plano**, **Exportar** e **Excluir plano**.
+Com mais de um plano, troque entre eles no seletor **Plano**. Os botões ao lado servem para **Mover treinos** (veja [Remarcar treinos](#5-remarcar-treinos-dias-perdidos)), **Editar plano**, **Exportar** e **Excluir plano**.
 
 ### 2. Adicionar e editar treinos
 
@@ -53,23 +53,57 @@ A distância e a duração do treino são estimadas a partir das etapas (aparece
 - **Cartão do plano**: barra de progresso, os números **Plano concluído**, **Consistência** (treinos feitos entre os que já passaram) e **Sequência** (treinos feitos seguidos) e dois quadros com barra colorida e cada número por extenso (passe o mouse sobre um item para ver a explicação). Com data de prova, mostra quantos dias faltam.
   - **Treinos** (“*X* de *Y* encerrados”, ou seja, os que já não estão pendentes: feitos, parciais, perdidos e pulados; chega a *Y* de *Y* no fim do plano): **Feitos**, **Parciais**, **Perdidos** (a data passou sem corrida), **Pulados** (só aparece se houver) e **Pendentes** (hoje ou depois, ainda não feitos).
   - **Distância** (“*X* de *Y* km”): **Feita**, **Pendente** (distância planejada dos treinos que faltam) e **Perdida** (a dos treinos perdidos e pulados, mais o que faltou nos parciais). **Ainda possível** = feita + pendente, ou seja, até onde o plano chega se todos os treinos que faltam forem feitos como planejado, também em % do plano.
-- **Semana**: os 7 dias, de segunda a domingo, com cada treino e a sua situação. Correu em outro dia? **Arraste** a corrida (uma **Corrida extra** ou a corrida já ligada a um treino) até o treino certo, mesmo que seja de outro dia da semana: ela passa a valer para aquele treino. Soltar no dia, fora de um treino, liga a corrida ao primeiro treino daquele dia ainda sem corrida. Fez o treino sem corrida importada (esteira, academia)? Toque no círculo com **✓** no canto do treino (**Marcar como feito**): ele fica verde e o treino passa a **Feito**; toque de novo para desmarcar (volta para automático). O círculo aparece nos treinos de hoje e dos dias que já passaram, sem corrida ligada e fora dos dias de descanso. Use **1 semana** / **2 semanas** para ver uma ou duas semanas de cada vez (a escolha fica salva neste navegador); com **2 semanas** dá para arrastar uma corrida de uma semana para a outra, como o longão de domingo feito na segunda seguinte. Use as setas **Semana anterior** / **Próxima semana** (que andam uma semana) e **Hoje** para voltar à semana atual. Etiquetas **Esta semana** e **Semana leve** aparecem quando cabem. No topo: **Planejado**, **Corrido** e **Treinos feitos**.
+- **Semana**: os 7 dias, de segunda a domingo, com cada treino e a sua situação. Correu em outro dia? **Arraste** a corrida (uma **Corrida extra** ou a corrida já ligada a um treino) até o treino certo, mesmo que seja de outro dia da semana: ela passa a valer para aquele treino. Soltar no dia, fora de um treino, liga a corrida ao primeiro treino daquele dia ainda sem corrida. Fez o treino sem corrida importada (esteira, academia)? Toque no círculo com **✓** no canto do treino (**Marcar como feito**): ele fica verde e o treino passa a **Feito**; toque de novo para desmarcar (volta para automático). O círculo aparece nos treinos de hoje e dos dias que já passaram, sem corrida ligada e fora dos dias de descanso. Vai fazer o treino em outro dia? Arraste o **treino** até o dia certo (veja [Remarcar treinos](#5-remarcar-treinos-dias-perdidos)). Use **1 semana** / **2 semanas** para ver uma ou duas semanas de cada vez (a escolha fica salva neste navegador); com **2 semanas** dá para arrastar uma corrida de uma semana para a outra, como o longão de domingo feito na segunda seguinte. Use as setas **Semana anterior** / **Próxima semana** (que andam uma semana) e **Hoje** para voltar à semana atual. Etiquetas **Esta semana** e **Semana leve** aparecem quando cabem. No topo: **Planejado**, **Corrido** e **Treinos feitos**.
 - **Distância semanal: planejado x corrido**: gráfico de barras do plano inteiro. Clique numa semana para ir até ela. **Ver como tabela** mostra os números.
 - **Corridas x metas**: as últimas 12 corridas ligadas a treinos, com a meta, o que você fez e **Pace x meta** (**Na meta** quando a diferença é de até 10 s/km).
 
-### 5. Concluir um plano
+### 5. Remarcar treinos (dias perdidos)
+
+Perdeu alguns dias, ou precisa trocar um treino de dia? Há dois jeitos rápidos.
+
+**Arrastar um treino** até outro dia, na semana. Ele muda de data e todo o resto continua igual. Funciona em **1 semana** e em **2 semanas** (de uma semana para a outra). Para mudar a data pelo teclado, abra o treino e troque a **Data**.
+
+- Só se arrastam treinos **sem nada registrado**: sem corrida ligada (à mão ou automática), sem **Marcar como feito** e não pulados. Assim uma corrida nunca fica para trás no dia antigo. Para trocar a corrida de treino, arraste a corrida (veja [Acompanhar a semana](#4-acompanhar-a-semana)).
+- A **Prova** não se arrasta: a data dela muda editando o treino (e a **Data da prova** em **Editar plano**).
+- Dias de descanso também se arrastam.
+- Soltar no dia, mesmo em cima de outro treino, só muda a data: nada é ligado. Se no novo dia houver uma corrida sem treino, ela passa a contar para ele automaticamente, como em qualquer treino daquele dia.
+
+**Mover treinos** (botão ao lado de **Concluir plano**; no celular, o ícone de seta) passa todos os treinos que faltam, a partir de uma data, alguns dias para frente:
+
+1. Escolha **A partir de** (hoje, por padrão; para recuperar dias perdidos, escolha o primeiro dia perdido) e **Dias** (por exemplo `2`; um número negativo, como `-1`, traz os treinos para antes).
+2. Confira a prévia: cada treino que **muda de dia**, com a data atual e a nova; os que **chegariam ao dia da prova**, com o dia para onde iriam; e quantos **ficam onde estão**.
+3. Escolha o que fazer com os que não cabem mais antes da prova:
+   - **Marcar como pulados** (o padrão): ficam no dia deles como **Pulado**, e o plano mostra que eles não serão feitos. Dá para voltar atrás em **Situação**, editando o treino;
+   - **Tirar do plano**: são apagados;
+   - **Manter no dia deles, a fazer**: nada muda neles (o dia pode ficar com dois treinos).
+4. Clique em **Mover treinos**. Tudo é gravado de uma vez: ou muda tudo, ou nada.
+
+As regras de **Mover treinos**:
+
+- Muda de dia só o que está **sem nada registrado** (a mesma regra do arrastar). Treinos com corrida ligada, marcados como feitos ou pulados ficam onde estão.
+- **A prova não muda de dia**. O dia da prova é a **Data da prova** do plano ou, sem ela, o dia do último treino do tipo **Prova**. Nada que esteja nesse dia muda, e outras provas do plano (de preparação, por exemplo) também ficam onde estão.
+- Nenhum treino cai no dia da prova nem passa dele. Os que cairiam aparecem em **Chegariam ao dia da prova**, com a escolha do passo 3.
+- Começando antes da prova, só mudam os treinos até a véspera; treinos depois da prova (se houver) ficam com ela. Começando depois da prova, os treinos não voltam para o dia dela nem para antes.
+- Dias de descanso mudam junto com os outros, para manter o ritmo da semana.
+- Treinos de dias que já passaram mudam também (é assim que se recuperam dias perdidos). Com um número negativo, um treino pode cair num dia que já passou e virar **Não feito**: confira a prévia.
+
+Depois de arrastar ou mover, aparece **Desfazer** na parte de baixo da tela, por alguns segundos ou até a próxima alteração: ele volta tudo como estava, inclusive os treinos tirados do plano.
+
+Em um plano concluído, o arrastar de treinos e **Mover treinos** não aparecem.
+
+### 6. Concluir um plano
 
 Quando o plano acaba (a prova passou, ou você desistiu dele), clique em **Concluir plano**, no topo do cartão do plano, e confirme. A partir daí o plano fica **só para consulta**:
 
 - As corridas feitas depois da conclusão **não entram mais nele**: não são ligadas aos treinos, não aparecem como **Corrida extra** e não somam em **Corrido** nem no gráfico. As corridas de antes continuam valendo, mesmo que você as importe depois.
-- Os treinos não podem ser alterados: somem **Adicionar treino**, o **+** dos dias, o **✓** de **Marcar como feito**, o arrastar de corridas e o **Editar plano**. Clicar num treino abre **Ver treino**, com tudo bloqueado, mas ainda dá para exportar o treino (FIT, TCX, ICS).
+- Os treinos não podem ser alterados: somem **Adicionar treino**, o **+** dos dias, o **✓** de **Marcar como feito**, o arrastar de corridas e de treinos, **Mover treinos** e o **Editar plano**. Clicar num treino abre **Ver treino**, com tudo bloqueado, mas ainda dá para exportar o treino (FIT, TCX, ICS).
 - No lugar da contagem da prova aparece **✓ Concluído em *data***, e no seletor **Plano** o nome ganha um **✓** na frente.
 - **Exportar** e **Excluir plano** continuam disponíveis.
 - **Hoje** e o **Treinador** deixam de usar o plano concluído e passam para o plano aberto mais recente (se houver).
 
 Para desfazer, clique em **Reabrir plano**: o plano volta a contar todas as corridas e a aceitar alterações. Os treinos que ainda estavam por fazer quando o plano foi concluído seguem as regras normais: quando a data passa, viram **Não feito**.
 
-### 6. Exportar
+### 7. Exportar
 
 Clique no ícone **Exportar** do plano, escolha o formato e clique em **Baixar**:
 
@@ -126,10 +160,12 @@ Para **um treino só**, abra o treino e use **Exportar treino**: **FIT (relógio
 
 ## Dicas
 
-- Gere o plano e depois ajuste os dias que não combinam com a sua rotina.
+- Gere o plano e depois ajuste os dias que não combinam com a sua rotina: arraste cada treino para o dia certo.
 - Fez um treino na esteira e não tem GPS? Toque no **✓** do treino na semana (**Marcar como feito**).
 - Duas corridas no mesmo dia? Escolha a certa em **Corrida vinculada**.
 - Trocou o treino de dia (por exemplo, fez na segunda o leve de terça)? Arraste a **Corrida extra** até o treino de terça. Se o treino era da semana anterior, mude para **2 semanas** antes de arrastar.
+- Perdeu dois dias de treino e quer manter a sequência do plano? Use **Mover treinos** a partir do primeiro dia perdido, com `2` dias. Os treinos que já não cabem antes da prova ficam como **Pulados** (ou escolha tirá-los do plano).
+- Vai correr na quinta em vez de terça? Arraste o treino de terça até a quinta antes de correr: a corrida de quinta passa a contar para ele sozinha.
 - Antes de trocar de aparelho, exporte o plano em **Lapwing (.json)** ou faça um backup completo.
 
 ## Perguntas comuns
@@ -141,7 +177,10 @@ A ligação automática só junta corrida e treino do mesmo dia (no horário loc
 A corrida teve menos de 80% da distância planejada.
 
 **Terminei o plano. Como impeço que as corridas novas caiam nele?**
-Clique em **Concluir plano** (veja [Concluir um plano](#5-concluir-um-plano)). Ele fica só para consulta e ignora as corridas feitas depois disso.
+Clique em **Concluir plano** (veja [Concluir um plano](#6-concluir-um-plano)). Ele fica só para consulta e ignora as corridas feitas depois disso.
+
+**Perdi alguns dias. Como empurro o resto do plano?**
+Use **Mover treinos** (veja [Remarcar treinos](#5-remarcar-treinos-dias-perdidos)). Os treinos feitos e a prova ficam onde estão, e nada passa do dia da prova.
 
 **Consigo mandar o plano inteiro para o relógio?**
 Em .tcx, pelo Garmin Connect (web). O arquivo FIT é feito um treino por vez.

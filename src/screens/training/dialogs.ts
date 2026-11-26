@@ -24,7 +24,7 @@ export interface DialogContext {
   selectPlan: (planId: string) => void;
 }
 
-function open(ctx: DialogContext, html: string): HTMLFormElement {
+export function open(ctx: DialogContext, html: string): HTMLFormElement {
   const { dialog } = ctx;
   dialog.innerHTML = `<form class="trn-form" novalidate>${html}</form>`;
   const form = dialog.querySelector('form')!;
@@ -49,7 +49,7 @@ const fmtKm = (m: number) => formatNumber(m / 1000, 2);
 const durationInput = (s?: number) => (s ? formatDuration(s) : '');
 const paceInput = (s?: number) => (s ? formatDuration(s) : '');
 
-const footer = (submitLabel: string, extra = '') => `
+export const footer = (submitLabel: string, extra = '') => `
   <p class="trn-form-error" role="alert" hidden></p>
   <div class="trn-form-actions">
     ${extra}
