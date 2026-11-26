@@ -200,6 +200,8 @@ body {
 body {
   display: grid;
   grid-template-columns: var(--nav-width) 1fr;
+  /* minmax(0, …): a tall menu never makes the row taller than the screen. */
+  grid-template-rows: minmax(0, 1fr);
   height: 100dvh;
 }
 
@@ -222,6 +224,7 @@ a {
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  min-height: 0;
   padding: 12px 6px;
   background: var(--surface);
   border-right: 1px solid var(--line);
@@ -248,6 +251,11 @@ a {
   flex-direction: column;
   gap: 4px;
   width: 100%;
+  /* On a short screen only the tabs scroll; theme and language stay visible. */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 .nav-item {
@@ -332,6 +340,27 @@ a {
   color: var(--muted);
 }
 
+/* Short desktop screens (laptops, wall displays): tighter tabs, then no logo. */
+@media (min-width: 641px) and (max-height: 760px) {
+  .nav-logo svg {
+    width: 28px;
+    height: 28px;
+    margin-bottom: 4px;
+  }
+  .nav-items {
+    gap: 2px;
+  }
+  .nav-item {
+    gap: 2px;
+    padding: 5px 2px;
+  }
+}
+@media (min-width: 641px) and (max-height: 640px) {
+  .nav-logo {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   body {
     /* minmax(0, …): the tab bar never makes the page wider than the screen. */
@@ -351,7 +380,7 @@ a {
   .nav-items {
     flex-direction: row;
     flex: 1;
-    /* Eight tabs share the bar: every pixel goes to the labels. */
+    /* Nine tabs share the bar: every pixel goes to the labels. */
     gap: 0;
     min-width: 0;
   }
@@ -376,6 +405,40 @@ a {
   .nav-lang {
     margin: 0 0 0 4px;
     padding: 4px 2px;
+  }
+}
+
+/*
+ * Narrow phones: truncated labels ("Tre…") tell nothing apart, so only the
+ * current tab shows its label; the others are icons (labels stay for screen
+ * readers). The language picker loses its arrow to look like the theme button.
+ */
+@media (max-width: 480px) {
+  .nav-item {
+    position: relative;
+    justify-content: center;
+    padding: 5px 0;
+  }
+  .nav-item:not(.active) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .nav-item.active {
+    flex: 2;
+  }
+  .nav-lang {
+    appearance: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    text-align: center;
+    text-align-last: center;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 10px;
   }
 }
 

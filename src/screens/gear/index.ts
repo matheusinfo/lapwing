@@ -3,9 +3,12 @@ import type { ScreenMount } from '../../app/screen';
 import { listActivities, onDataChange } from '../../data/db';
 import {
   deleteShoe,
+  inUseSince,
   isRunType,
   listShoes,
+  localDay,
   retireShoe,
+  retireWarnings,
   setDefaultShoe,
   shoeStats,
   unretireShoe,
@@ -18,6 +21,7 @@ import { getLang, onLangChange, t as tg } from '../../i18n';
 import { showToast } from '../../ui/toast';
 import { close, esc, openAssignDialog, openShoeDialog, shoeLabel } from './dialogs';
 import { t, type GearKey } from './i18n';
+import { shoeKm as km, warningText } from './warnings';
 import { confirmDialog } from '../../ui/confirm';
 
 const STATUS: Record<ShoeStatus, { key: GearKey; badge: string }> = {
@@ -45,7 +49,14 @@ export function monthlyDistance(shoeId: string, activities: Activity[], now = Da
   return buckets;
 }
 
-const km = (m: number) => `${formatNumber(m / 1000, m < 100_000 ? 1 : 0)} km`;
+/** Epoch ms of a local day "YYYY-MM-DD". */
+const dayMs = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+};
+
+/** History filtered to one shoe's runs, over all time. */
+export const shoeRunsHash = (id: string) => `#/history?range=all&s=${encodeURIComponent(id)}`;
 
 /** Shoes: register pairs, follow mileage and wear, retire them. */
 export const mount: ScreenMount = (root) => {
@@ -95,6 +106,7 @@ export const mount: ScreenMount = (root) => {
     else if (st.status === 'replace' || st.wear >= 1) projection = t('pastLimit');
     else projection = st.projectedRetireAt ? formatDate(st.projectedRetireAt) : t('projectedNone');
     const facts = [
+      [t('inUseSince'), formatDate(dayMs(inUseSince(shoe)))],
       [t('runs'), formatNumber(st.runs)],
       [t('lastUsed'), st.lastUsed ? formatDate(st.lastUsed) : t('never')],
       [t('avgPace'), formatPace(st.avgPace)],
@@ -126,6 +138,7 @@ export const mount: ScreenMount = (root) => {
         ${shoe.notes ? `<p class="gear-notes">${esc(shoe.notes)}</p>` : ''}
         <div class="gear-actions">
           <button class="btn small" type="button" data-action="edit">${t('edit')}</button>
+          ${st.runs ? `<a class="btn small" href="${shoeRunsHash(shoe.id)}">${t('viewRuns')}</a>` : ''}
           ${
             shoe.retiredAt
               ? `<button class="btn small" type="button" data-action="unretire">${t('unretire')}</button>`
@@ -158,9 +171,27 @@ export const mount: ScreenMount = (root) => {
       return;
     }
     const { active, retired } = sortedShoes();
-    const unassigned = activities.filter((a) => isRunType(a.type) && !a.shoeId).length;
+    // Runs from before every shoe went into use are not counted: that mileage is in `startDistance`.
+    const since = active.map(inUseSince).sort()[0];
+    const unassigned = since
+      ? activities.filter((a) => isRunType(a.type) && !a.shoeId && localDay(a.startTime) >= since).length
+      : 0;
     const cards = (list: Shoe[]) => list.map((s) => cardHtml(s, shoeStats(s, activities))).join('');
+    const warnings = retireWarnings(active, activities);
     page.innerHTML = `${header}
+      ${
+        warnings.length
+          ? `<section class="card gear-alerts" aria-label="${esc(t('warnLabel'))}"><ul>${warnings
+              .map(
+                (w) => `<li class="gear-alert gear-alert-${w.level}" data-id="${esc(w.shoe.id)}">
+                  <span class="badge ${w.level === 'due' ? 'bad' : 'warn'}">${t(w.level === 'due' ? 'statusReplace' : 'statusWorn')}</span>
+                  <span class="gear-alert-text">${esc(warningText(w))}</span>
+                  ${w.level === 'due' ? `<button class="btn small" type="button" data-action="retire">${t('retire')}</button>` : ''}
+                </li>`,
+              )
+              .join('')}</ul></section>`
+          : ''
+      }
       ${
         unassigned && active.length
           ? `<p class="card gear-hint">${esc(t('unassignedHint', { count: unassigned }))}

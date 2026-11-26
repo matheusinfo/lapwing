@@ -20,7 +20,7 @@ export const en = {
   navHistory: 'History',
   navInsights: 'Insights',
   navCoach: 'Coach',
-  navGear: 'Gear',
+  navGear: 'Shoes',
   navSettings: 'Settings',
   loadingScreen: 'Loading…',
   screenError: "Couldn't load this screen.",

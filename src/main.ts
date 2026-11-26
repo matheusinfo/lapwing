@@ -71,6 +71,8 @@ async function show(): Promise<void> {
   nav.querySelectorAll<HTMLElement>('.nav-item').forEach((a) =>
     a.classList.toggle('active', a.dataset.nav === match.route.nav),
   );
+  // The tabs scroll when the menu is short: keep the current one in view.
+  nav.querySelector<HTMLElement>('.nav-item.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 
   const id = ++loadId;
   dismissConfirms(); // A confirmation belongs to the screen being left.

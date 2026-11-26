@@ -8,8 +8,8 @@ const en = {
   loading: 'Loading…',
   emptyTitle: 'No shoes yet',
   emptyText:
-    'Add the shoes you run in. Imported runs are tagged with your default shoe, so you can follow mileage and wear, and get a heads-up before a pair wears out (most last 500–800 km).',
-  unassignedHint: '{count} run(s) have no shoe.',
+    'Add the shoes you run in. Runs imported from the day a shoe went into use are tagged with your default shoe, so you can follow mileage and wear, and get a heads-up before a pair wears out (most last 500–800 km).',
+  unassignedHint: '{count} run(s) since your shoes went into use have no shoe.',
   unassignedAction: 'Assign them',
 
   // Card
@@ -30,6 +30,13 @@ const en = {
   retiredOn: 'Retired on {date}',
   never: 'Never',
   includesStart: 'Includes {km} from before the app.',
+  inUseSince: 'In use since',
+  viewRuns: 'See runs',
+
+  // Retirement warnings (also on Today)
+  warnDue: '{name} reached {used} of {total}: time to retire it.',
+  warnNear: '{name} is at {used} of {total}: {left} to go.',
+  warnLabel: 'Shoes to replace',
 
   // Actions
   edit: 'Edit',
@@ -57,16 +64,20 @@ const en = {
   fStartHint: 'Kilometres on the shoe before you started logging it here.',
   fRetire: 'Retire at (km)',
   fRetireHint: 'Most running shoes last 500–800 km.',
+  fSince: 'In use since',
+  fSinceHint: 'Imported runs from this day on get the default shoe. Kilometres from before go in “Distance already run”.',
   fNotes: 'Notes',
   fDefault: 'Default shoe for new runs',
   cancel: 'Cancel',
   save: 'Save',
   errName: 'Give the shoe a name.',
   errDistance: 'Enter valid distances (retire distance greater than zero).',
+  errDate: 'Enter a valid date.',
 
   // Assign tool
   assignTitle: 'Assign a shoe to past runs',
-  assignIntro: 'Tag runs in a date range with a shoe. Walks and other activities are left alone.',
+  assignIntro:
+    'Tag runs in a date range with a shoe. It starts on the day the shoe went into use; clear “From” to go further back. Walks and other activities are left alone.',
   fShoe: 'Shoe',
   fFrom: 'From',
   fTo: 'To',
@@ -86,8 +97,8 @@ const ptBR: Record<keyof typeof en, string> = {
   loading: 'Carregando…',
   emptyTitle: 'Nenhum tênis ainda',
   emptyText:
-    'Cadastre os tênis com que você corre. As corridas importadas recebem o tênis padrão, para você acompanhar quilometragem e desgaste e ser avisado antes de um par se gastar (a maioria dura de 500 a 800 km).',
-  unassignedHint: '{count} corrida(s) sem tênis.',
+    'Cadastre os tênis com que você corre. As corridas importadas a partir do dia em que o tênis entrou em uso recebem o tênis padrão, para você acompanhar quilometragem e desgaste e ser avisado antes de um par se gastar (a maioria dura de 500 a 800 km).',
+  unassignedHint: '{count} corrida(s) desde que seus tênis entraram em uso estão sem tênis.',
   unassignedAction: 'Atribuir',
 
   defaultBadge: 'Padrão',
@@ -107,6 +118,12 @@ const ptBR: Record<keyof typeof en, string> = {
   retiredOn: 'Aposentado em {date}',
   never: 'Nunca',
   includesStart: 'Inclui {km} de antes do app.',
+  inUseSince: 'Em uso desde',
+  viewRuns: 'Ver corridas',
+
+  warnDue: '{name} chegou a {used} de {total}: hora de aposentar.',
+  warnNear: '{name} está com {used} de {total}: faltam {left}.',
+  warnLabel: 'Tênis para trocar',
 
   edit: 'Editar',
   makeDefault: 'Tornar padrão',
@@ -132,15 +149,19 @@ const ptBR: Record<keyof typeof en, string> = {
   fStartHint: 'Quilômetros que o tênis já tinha antes de você registrá-lo aqui.',
   fRetire: 'Aposentar com (km)',
   fRetireHint: 'A maioria dos tênis de corrida dura de 500 a 800 km.',
+  fSince: 'Em uso desde',
+  fSinceHint: 'Corridas importadas a partir deste dia recebem o tênis padrão. Os km de antes entram em “Distância já percorrida”.',
   fNotes: 'Observações',
   fDefault: 'Tênis padrão para novas corridas',
   cancel: 'Cancelar',
   save: 'Salvar',
   errName: 'Dê um nome ao tênis.',
   errDistance: 'Informe distâncias válidas (a de aposentadoria maior que zero).',
+  errDate: 'Informe uma data válida.',
 
   assignTitle: 'Atribuir tênis a corridas antigas',
-  assignIntro: 'Marque as corridas de um período com um tênis. Caminhadas e outras atividades não são alteradas.',
+  assignIntro:
+    'Marque as corridas de um período com um tênis. O período começa no dia em que o tênis entrou em uso; apague “De” para ir mais para trás. Caminhadas e outras atividades não são alteradas.',
   fShoe: 'Tênis',
   fFrom: 'De',
   fTo: 'Até',

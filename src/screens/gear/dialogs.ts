@@ -4,6 +4,7 @@ import {
   assignCandidates,
   assignShoe,
   DEFAULT_RETIRE_DISTANCE,
+  inUseSince,
   localDay,
   saveShoe,
 } from '../../data/shoes';
@@ -55,6 +56,13 @@ function kmInput(text: string): number | null {
 }
 const kmValue = (m: number) => String(Math.round(m / 100) / 10);
 
+/** A real calendar day "YYYY-MM-DD" (rejects e.g. 2026-02-31). */
+function isDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const [y, m, d] = text.split('-').map(Number);
+  return localDay(new Date(y, m - 1, d).getTime()) === text;
+}
+
 const footer = (submit: string) => `
   <p class="gear-form-error" role="alert" hidden></p>
   <div class="gear-form-actions">
@@ -82,6 +90,9 @@ export function openShoeDialog(dialog: HTMLDialogElement, shoe?: Shoe, isFirst =
       <label class="field"><span>${t('fRetire')}</span>
         <input type="text" inputmode="decimal" name="retire" value="${kmValue(shoe?.retireDistance ?? DEFAULT_RETIRE_DISTANCE)}" />
         <small class="muted">${t('fRetireHint')}</small></label>
+      <label class="field gear-span2"><span>${t('fSince')}</span>
+        <input type="date" name="since" required value="${shoe ? inUseSince(shoe) : localDay(Date.now())}" />
+        <small class="muted">${t('fSinceHint')}</small></label>
       <label class="field gear-span2"><span>${t('fNotes')}</span>
         <textarea name="notes" rows="2" maxlength="500">${esc(shoe?.notes ?? '')}</textarea></label>
       ${
@@ -100,11 +111,14 @@ export function openShoeDialog(dialog: HTMLDialogElement, shoe?: Shoe, isFirst =
     const startDistance = kmInput(value(form, 'start'));
     const retireDistance = kmInput(value(form, 'retire'));
     if (startDistance === null || retireDistance === null || retireDistance <= 0) return showError(form, t('errDistance'));
+    const since = value(form, 'since');
+    if (!isDay(since)) return showError(form, t('errDate'));
     const next: Shoe = {
       id: shoe?.id ?? newId(),
       name,
       startDistance,
       retireDistance,
+      inUseSince: since,
       createdAt: shoe?.createdAt ?? Date.now(),
     };
     const brand = value(form, 'brand');
@@ -122,7 +136,11 @@ export function openShoeDialog(dialog: HTMLDialogElement, shoe?: Shoe, isFirst =
   });
 }
 
-/** Bulk-assign a shoe to past runs in a date range, with a live count preview. */
+/**
+ * Bulk-assign a shoe to past runs in a date range, with a live count preview.
+ * "From" starts on the chosen shoe's in-use day (its earlier mileage is in
+ * `startDistance`) and follows the shoe picker until the user edits it.
+ */
 export function openAssignDialog(
   dialog: HTMLDialogElement,
   shoes: Shoe[],
@@ -143,7 +161,7 @@ export function openAssignDialog(
     <p class="muted gear-form-intro">${t('assignIntro')}</p>
     <div class="gear-form-grid">
       <label class="field gear-span2"><span>${t('fShoe')}</span><select name="shoe">${options}</select></label>
-      <label class="field"><span>${t('fFrom')}</span><input type="date" name="from" /></label>
+      <label class="field"><span>${t('fFrom')}</span><input type="date" name="from" value="${inUseSince(shoes.find((s) => s.id === preselect) ?? shoes[0])}" /></label>
       <label class="field"><span>${t('fTo')}</span><input type="date" name="to" value="${localDay(Date.now())}" /></label>
       <label class="gear-check gear-span2"><input type="checkbox" name="onlyUnassigned" checked /> ${t('fOnlyUnassigned')}</label>
     </div>
@@ -166,6 +184,13 @@ export function openAssignDialog(
     preview.textContent = list.length ? t('assignPreview', { count: list.length, km: formatDistance(km) }) : t('assignNone');
     submit.disabled = !list.length;
   };
+  const fromInput = form.elements.namedItem('from') as HTMLInputElement;
+  let fromEdited = false;
+  fromInput.addEventListener('input', () => (fromEdited = true));
+  (form.elements.namedItem('shoe') as HTMLSelectElement).addEventListener('change', () => {
+    const picked = shoes.find((s) => s.id === value(form, 'shoe'));
+    if (picked && !fromEdited) fromInput.value = inUseSince(picked);
+  });
   form.addEventListener('input', update);
   form.addEventListener('change', update);
   update();

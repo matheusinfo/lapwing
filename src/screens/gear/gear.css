@@ -13,6 +13,29 @@
   padding: 10px 16px;
 }
 
+.gear-root .gear-alerts {
+  padding: 10px 16px;
+}
+.gear-root .gear-alerts ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gear-root .gear-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.gear-root .gear-alert-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .gear-root .gear-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));

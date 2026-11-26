@@ -134,7 +134,7 @@ describe('gear screen', () => {
     expect(card.querySelector('.badge.warn')!.textContent).toBe('Wearing out');
     expect(card.textContent).toContain('600 km');
     expect(root.querySelector('.gear-retired .gear-card[data-id="old"]')).not.toBeNull();
-    expect(root.querySelector('.gear-hint')!.textContent).toContain('1 run(s) have no shoe');
+    expect(root.querySelector('.gear-hint')!.textContent).toContain('1 run(s) since your shoes went into use have no shoe');
 
     card.querySelector<HTMLButtonElement>('[data-action="delete"]')!.click();
     const shown = await answerConfirm(true);
@@ -188,5 +188,86 @@ describe('gear screen', () => {
     expect(shoes.get('b')!.retiredAt).toBeTypeOf('number');
     expect(shoes.get('b')!.isDefault).toBe(false);
     expect(root.querySelector('.gear-retired .gear-card[data-id="b"]')).not.toBeNull();
+  });
+
+  it('sets the in-use day in the form (today for a new shoe) and validates it', async () => {
+    addShoe({ id: 'a', name: 'A', createdAt: new Date(2026, 10, 20, 18).getTime() });
+    unmount = mount(root, {});
+    await flush();
+    expect(root.querySelector('.gear-card[data-id="a"]')!.textContent).toContain('In use since');
+
+    root.querySelector<HTMLButtonElement>('.gear-card[data-id="a"] [data-action="edit"]')!.click();
+    let form = root.querySelector<HTMLFormElement>('.gear-dialog form')!;
+    const since = form.elements.namedItem('since') as HTMLInputElement;
+    expect(since.value).toBe('2026-11-20'); // From createdAt when never set.
+    since.value = '2026-02-31';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(form.querySelector('.gear-form-error')!.textContent).toBe('Enter a valid date.');
+    since.value = '2026-11-02';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect((mem.store('shoes').get('a') as Shoe).inUseSince).toBe('2026-11-02');
+
+    root.querySelector<HTMLButtonElement>('[data-action="add"]')!.click();
+    form = root.querySelector<HTMLFormElement>('.gear-dialog form')!;
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    expect((form.elements.namedItem('since') as HTMLInputElement).value).toBe(today);
+  });
+
+  it('counts runs without a shoe only from the in-use day and starts the assign tool there', async () => {
+    const DAY = 86_400_000;
+    const ago = (n: number) => Date.now() - n * DAY;
+    const day = (ms: number) => {
+      const d = new Date(ms);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    addShoe({ id: 's1', name: 'New pair', isDefault: true, inUseSince: day(ago(10)) });
+    addShoe({ id: 's2', name: 'Older pair', inUseSince: day(ago(100)) });
+    mem.store('activities').set('old', run('old', 10, { startTime: ago(400) })); // Years of an archive…
+    mem.store('activities').set('mid', run('mid', 8, { startTime: ago(50) }));
+    mem.store('activities').set('new', run('new', 5, { startTime: ago(2) }));
+    unmount = mount(root, {});
+    await flush();
+    expect(root.querySelector('.gear-hint')!.textContent).toContain('2 run(s)'); // Since the older pair.
+
+    root.querySelector<HTMLButtonElement>('.gear-hint [data-action="assign-all"]')!.click();
+    const form = root.querySelector<HTMLFormElement>('.gear-dialog form')!;
+    const from = form.elements.namedItem('from') as HTMLInputElement;
+    expect(from.value).toBe(day(ago(10))); // The default shoe comes first.
+    expect(form.querySelector('.gear-preview')!.textContent).toContain('1 run(s)');
+
+    const shoe = form.elements.namedItem('shoe') as HTMLSelectElement;
+    shoe.value = 's2';
+    shoe.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(from.value).toBe(day(ago(100)));
+    expect(form.querySelector('.gear-preview')!.textContent).toContain('2 run(s)');
+  });
+
+  it('warns about shoes at or near their limit, retires from the warning and links to their runs', async () => {
+    addShoe({ id: 'due', name: 'Worn <out>', startDistance: 695_000, isDefault: true });
+    addShoe({ id: 'near', name: 'Almost', startDistance: 640_000 });
+    addShoe({ id: 'fine', name: 'Fresh' });
+    addShoe({ id: 'gone', name: 'Retired', startDistance: 900_000, retiredAt: Date.now() - 1000 });
+    mem.store('activities').set('r1', run('r1', 10, { shoeId: 'due' }));
+    unmount = mount(root, {});
+    await flush();
+
+    const alerts = [...root.querySelectorAll<HTMLElement>('.gear-alert')];
+    expect(alerts.map((li) => li.dataset.id)).toEqual(['due', 'near']);
+    expect(alerts[0].textContent).toContain('Worn <out> reached 705 km of 700 km: time to retire it.');
+    expect(alerts[0].querySelector('.badge.bad')!.textContent).toBe('Replace');
+    expect(alerts[1].textContent).toContain('Almost is at 640 km of 700 km: 60 km to go.');
+    expect(alerts[1].querySelector('[data-action="retire"]')).toBeNull();
+    expect(root.querySelector('.gear-card[data-id="due"]')!.classList.contains('gear-replace')).toBe(true);
+    expect(root.querySelector<HTMLAnchorElement>('.gear-card[data-id="due"] a.btn')!.getAttribute('href')).toBe(
+      '#/history?range=all&s=due',
+    );
+    expect(root.querySelector('.gear-card[data-id="fine"] a.btn')).toBeNull(); // No runs yet.
+
+    alerts[0].querySelector<HTMLButtonElement>('[data-action="retire"]')!.click();
+    await flush();
+    expect((mem.store('shoes').get('due') as Shoe).retiredAt).toBeTypeOf('number');
+    expect([...root.querySelectorAll<HTMLElement>('.gear-alert')].map((li) => li.dataset.id)).toEqual(['near']);
   });
 });

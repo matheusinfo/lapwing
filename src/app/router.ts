@@ -9,11 +9,7 @@ export interface RouteDef {
   load: () => Promise<{ mount: ScreenMount }>;
 }
 
-/**
- * The shoes screen (`src/screens/gear/`, nav id `gear`) is disabled: its code
- * and the `shoes` store are kept, but it has no route or menu entry.
- */
-export type NavId = 'today' | 'routes' | 'activity' | 'training' | 'history' | 'insights' | 'coach' | 'settings';
+export type NavId = 'today' | 'routes' | 'activity' | 'training' | 'history' | 'insights' | 'gear' | 'coach' | 'settings';
 
 export const NAV_ITEMS: { id: NavId; path: string; label: MessageKey; icon: string }[] = [
   {
@@ -53,6 +49,12 @@ export const NAV_ITEMS: { id: NavId; path: string; label: MessageKey; icon: stri
     icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   },
   {
+    id: 'gear',
+    path: '/gear',
+    label: 'navGear',
+    icon: '<path d="M2.5 5h6l2.2 4 4.3 1.7 5.4 1.7a2.5 2.5 0 0 1 1.6 2.4V19H2.5z"/><path d="M2.5 15.5H22"/><path d="m11 10.2-1.2 2.2M14.6 11.6l-1.2 2.2"/>',
+  },
+  {
     id: 'coach',
     path: '/coach',
     label: 'navCoach',
@@ -77,6 +79,7 @@ export const ROUTES: RouteDef[] = [
   { path: '/compare/:a', nav: 'history', load: () => import('../screens/compare') },
   { path: '/compare/:a/:b', nav: 'history', load: () => import('../screens/compare') },
   { path: '/insights', nav: 'insights', load: () => import('../screens/insights') },
+  { path: '/gear', nav: 'gear', load: () => import('../screens/gear') },
   { path: '/coach', nav: 'coach', load: () => import('../screens/coach') },
   { path: '/settings', nav: 'settings', load: () => import('../screens/settings') },
 ];
