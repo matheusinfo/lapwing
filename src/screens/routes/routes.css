@@ -601,28 +601,41 @@ body:has(.rm-root.rm-profile-open) #toast {
     max-height: calc(100% - var(--rm-profile-h) - 90px);
     padding: 10px;
   }
+  /*
+   * Two columns, label above value: at 320px every label and value still
+   * fits (Portuguese has the longest labels), for two short rows.
+   */
   .rm-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
   }
   .rm-stat {
-    padding: 6px;
+    padding: 4px 8px;
   }
   .rm-stat dt {
     font-size: 11px;
+    line-height: 1.3;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .rm-stat dd,
+  .rm-stat dd {
+    margin-top: 1px;
+    font-size: 14px;
+    line-height: 1.3;
+  }
   .rm-stat-main dd {
-    font-size: 13px;
+    font-size: 15px;
+  }
+  /* A big climb and descent go on two lines instead of being cut. */
+  .rm-stat #stat-elevation {
+    white-space: normal;
+  }
+  #stat-elevation > span {
+    white-space: nowrap;
   }
   .rm-pace input {
-    width: 100%;
-  }
-  .rm-pace span {
-    display: none;
+    padding: 0 4px;
   }
   .rm-hint {
     display: none;

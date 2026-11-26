@@ -114,7 +114,7 @@ Quando o percurso tem altitude (um GPX com `<ele>` ou uma rota desenhada, que re
 - **Circuito fechado.** Depois de **Fechar circuito**, a largada e a chegada viram um único marcador. Mover esse marcador move as duas pontas.
 - **Desfazer** guarda até 100 passos.
 - **Botões desligados.** **Exportar GPX**, **Inverter sentido** e **Fechar circuito** só funcionam com pelo menos 2 pontos.
-- **Estatísticas.** **Distância** em km; **Elevação** mostra quanto o percurso sobe (↑) e desce (↓), em metros, quando há dados de altitude; **Tempo estimado** = distância × pace.
+- **Estatísticas.** **Distância** em km; **Elevação** mostra quanto o percurso sobe (↑) e desce (↓), em metros, quando há dados de altitude; **Tempo estimado** = distância × pace. No celular elas ficam em duas colunas; uma subida e descida grandes ocupam duas linhas.
 - **Perfil de elevação.** Usa no máximo 800 pontos, igualmente espaçados pela distância, e suaviza de leve o ruído do GPS (média em janelas de pelo menos 30 m). A inclinação é medida em cerca de 100 m. Subida e descida no resumo são os mesmos números do painel (calculados nos pontos originais, ignorando variações menores que 2 m). Some quando a rota tem menos de 2 pontos ou não tem altitude.
 - **Pace.** Formato `m:ss` (por exemplo `5:30`). O padrão é `6:00`. Se o valor for inválido, o campo fica marcado e o tempo some.
 - **Arquivo exportado.** GPX 1.1 com o nome da rota. O nome do arquivo vem do nome da rota, sem acentos (por exemplo, “Volta no Parque” vira `volta-no-parque.gpx`).

@@ -31,9 +31,14 @@ export function renderStats(track: Coord[], busy: boolean, waypointCount: number
   $('stat-distance').textContent = formatDistance(distance);
 
   const ele = elevationGainLoss(track);
-  $('stat-elevation').textContent = ele.hasElevation
-    ? `↑ ${Math.round(ele.gain)} m  ↓ ${Math.round(ele.loss)} m`
-    : '—';
+  const elevation = $('stat-elevation');
+  if (ele.hasElevation) {
+    // Two parts, so a narrow panel can put the descent on a second line.
+    const part = (text: string) => Object.assign(document.createElement('span'), { textContent: text });
+    elevation.replaceChildren(part(`↑ ${Math.round(ele.gain)} m`), ' ', part(`↓ ${Math.round(ele.loss)} m`));
+  } else {
+    elevation.textContent = '—';
+  }
 
   const pace = parsePace(($('pace') as HTMLInputElement).value);
   $('stat-time').textContent = pace && distance > 0 ? formatDuration((distance / 1000) * pace) : '—';
