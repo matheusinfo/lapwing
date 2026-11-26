@@ -1,0 +1,43 @@
+/* "New version available → Update" prompt (src/pwa/banner.ts). */
+
+.pwa-update {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.pwa-update-text {
+  flex: 1;
+  font-weight: 600;
+}
+.pwa-update-close {
+  padding: 4px 8px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+.pwa-update-close:hover {
+  color: var(--ink);
+  background: var(--surface-alt);
+}
+
+@media (max-width: 640px) {
+  .pwa-update {
+    left: 16px;
+    bottom: calc(var(--nav-height) + 12px);
+  }
+}

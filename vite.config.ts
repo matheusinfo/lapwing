@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { serviceWorker } from './scripts/sw-plugin.ts';
 
 // Optional sync server for `npm run dev` / `npm run preview`:
 //   python3 sync/server.py  (SYNC_DB=/tmp/lapwing.db SYNC_PORT=8787)
@@ -15,6 +16,8 @@ const proxy = {
 };
 
 export default defineConfig({
+  // Writes dist/sw.js (offline app, updates, share target) at the end of `vite build`.
+  plugins: [serviceWorker()],
   server: { proxy },
   preview: { proxy },
   test: {

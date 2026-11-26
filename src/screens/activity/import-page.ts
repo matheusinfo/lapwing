@@ -10,6 +10,7 @@ import {
 import type { Activity } from '../../data/types';
 import { formatDate, formatDistance, formatDuration, formatPace } from '../../format';
 import { onLangChange } from '../../i18n';
+import { dropShareFlag, isShareLaunch, onLaunchedFiles, takeSharedFiles } from '../../pwa/shared-files';
 import { showToast } from '../../ui/toast';
 import { esc } from './dom';
 import { tr, type ActKey } from './i18n';
@@ -213,9 +214,10 @@ export function mountImportPage(root: HTMLElement): () => void {
     renderRuns();
   }
 
-  async function handleFiles(files: File[]) {
+  /** Imports dropped or chosen files; `shared` ones (from the system) aren't filtered by name, the import reads their content. */
+  async function handleFiles(files: File[], shared = false) {
     if (busy || !files.length) return;
-    const accepted = files.filter(isAccepted);
+    const accepted = shared ? files : files.filter(isAccepted);
     if (!accepted.length) {
       showToast(tr('noSupportedFiles'), 'warn');
       return;
@@ -256,6 +258,27 @@ export function mountImportPage(root: HTMLElement): () => void {
     }
     if (result.imported.length) showToast(tr('importedCount', { count: result.imported.length }));
     renderResult();
+  }
+
+  /**
+   * Files shared to the app (Android share sheet → service worker) or opened
+   * with it (desktop): the same import as a drop. They are forgotten once
+   * the import is over, whatever its outcome (a new share imports again,
+   * repeated runs are skipped).
+   */
+  async function receiveShared() {
+    if (busy) return;
+    const pending = await takeSharedFiles();
+    if (disposed) return;
+    if (!pending.files.length) {
+      showToast(tr('sharedNone'), 'warn');
+      return;
+    }
+    try {
+      await handleFiles(pending.files, true);
+    } finally {
+      await pending.clear();
+    }
   }
 
   cancelBtn.addEventListener('click', () => {
@@ -313,8 +336,14 @@ export function mountImportPage(root: HTMLElement): () => void {
     }),
   );
 
+  cleanups.push(onLaunchedFiles(() => void receiveShared()));
+
   renderStatic();
   void loadRuns();
+  if (isShareLaunch()) {
+    dropShareFlag();
+    void receiveShared();
+  }
   return () => {
     disposed = true;
     // Stop an import in progress; what it saved so far is kept.

@@ -3,6 +3,7 @@ import './style.css';
 import './app/legacy-storage';
 import { currentPath, DEFAULT_PATH, matchRoute, navigate, NAV_ITEMS, type RouteDef } from './app/router';
 import { getLang, onLangChange, setLang, t, translateDom, type Lang } from './i18n';
+import { startPwa } from './pwa';
 import { dismissConfirms } from './ui/confirm';
 import { getThemePref, onThemeChange, onThemePrefChange, setThemePref, THEME_PREFS, type ThemePref } from './ui/theme';
 
@@ -110,3 +111,6 @@ void stravaReturn.then(() => show());
 
 // Sync with this site's Lapwing server, if it has one (otherwise data stays only in this browser).
 void import('./data/sync').then((m) => m.startSync()).catch((err) => console.warn('Sync unavailable:', err));
+
+// Installable app: service worker (offline, updates, shared files). Never in dev or tests.
+if (import.meta.env.PROD) startPwa();
