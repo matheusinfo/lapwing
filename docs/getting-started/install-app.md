@@ -87,7 +87,11 @@ O app só se atualiza **sozinho** (sem o botão) quando está na tela **Hoje**, 
 
 Nas outras telas ele nunca recarrega sozinho, para não perder o que você está fazendo; o aviso fica esperando. Fechar todas as janelas do Lapwing também faz a versão nova valer na próxima abertura.
 
-Se o app tiver várias abas abertas e você atualizar numa delas, as outras continuam na versão antiga, funcionando, e mostram o mesmo aviso.
+Com várias abas ou janelas do Lapwing abertas:
+
+- Uma aba **aberta depois** da versão nova já vem nela, e a versão nova passa a valer para o app sem aviso nessa aba.
+- As abas **antigas** continuam na versão anterior, funcionando (inclusive telas ainda não abertas), e mostram o aviso. A que estiver em **Hoje** se atualiza sozinha pela regra acima.
+- Tocar em **Atualizar** numa aba não recarrega as outras.
 
 ## Problemas comuns
 
