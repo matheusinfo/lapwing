@@ -1,8 +1,9 @@
 import { navigate } from '../../app/router';
-import { deleteActivity, getActivity, getSettings, getTrack, saveActivity } from '../../data/db';
+import { deleteActivity, getActivity, getSettings, getTrack, onDataChange, saveActivity } from '../../data/db';
 import { hrZoneRanges, hrZoneSeconds, trimp } from '../../data/metrics';
+import { isRunType, listShoes } from '../../data/shoes';
 import { paceStarts, paceZoneSeconds } from '../../data/zones';
-import type { Activity, AthleteSettings, TrackPoint } from '../../data/types';
+import type { Activity, AthleteSettings, Shoe, TrackPoint } from '../../data/types';
 import { formatDateTime, formatDistance, formatDuration, formatNumber, formatPace } from '../../format';
 import { onLangChange, t as tg } from '../../i18n';
 import { chartColors, type Chart } from '../../ui/chart-theme';
@@ -103,6 +104,14 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
   let report: Report | null = null;
   let notFound = false;
   let colorMode: ColorMode = 'pace';
+  /** Every shoe, for the run's shoe picker. */
+  let shoes: Shoe[] = [];
+  /** Optional: the report works without them. */
+  const loadShoes = () =>
+    listShoes().catch((err) => {
+      console.warn('Report: could not load shoes', err);
+      return [] as Shoe[];
+    });
   /** Charts and map of the current render, destroyed before each re-render. */
   let teardown: (() => void)[] = [];
 
@@ -279,6 +288,30 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
         <tbody>${rows}</tbody></table></div>`;
   }
 
+  /** Options of the shoe picker: none, shoes in use, then retired ones (the run's own shoe is always there). */
+  function shoeOptions(a: Activity): string {
+    const option = (s: Shoe) => `<option value="${esc(s.id)}"${a.shoeId === s.id ? ' selected' : ''}>${esc(s.name)}</option>`;
+    const byName = (x: Shoe, y: Shoe) => Number(!!y.isDefault) - Number(!!x.isDefault) || x.name.localeCompare(y.name);
+    const active = shoes.filter((s) => !s.retiredAt).sort(byName);
+    const retired = shoes.filter((s) => s.retiredAt).sort(byName);
+    const unknown =
+      a.shoeId && !shoes.some((s) => s.id === a.shoeId)
+        ? `<option value="${esc(a.shoeId)}" selected>${tr('shoeUnknown')}</option>`
+        : '';
+    return `<option value="">${tr('shoeNone')}</option>${unknown}${active.map(option).join('')}${
+      retired.length ? `<optgroup label="${esc(tr('shoeRetired'))}">${retired.map(option).join('')}</optgroup>` : ''
+    }`;
+  }
+
+  /** The shoe field: a picker, or a link to add shoes when there are none. Runs and trail runs only. */
+  function shoeFieldHtml(a: Activity): string {
+    if (!isRunType(a.type)) return '';
+    if (!shoes.length && !a.shoeId) {
+      return `<div class="field act-shoe"><span>${tr('shoe')}</span><a class="act-shoe-add" href="#/gear">${tr('shoeAdd')}</a></div>`;
+    }
+    return `<label class="field act-shoe"><span>${tr('shoe')}</span><select name="shoe">${shoeOptions(a)}</select></label>`;
+  }
+
   function notesHtml(a: Activity): string {
     const options = [`<option value="">${tr('rpeNone')}</option>`]
       .concat(RPE_OPTIONS.map(([v, key]) => `<option value="${v}"${a.rpe === v ? ' selected' : ''}>${key ? tr(key) : v}</option>`))
@@ -286,6 +319,7 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
     return `
       <div class="act-notes-row">
         <label class="field act-rpe"><span>${tr('rpe')}</span><select name="rpe">${options}</select></label>
+        ${shoeFieldHtml(a)}
       </div>
       <label class="field"><span>${tr('notes')}</span>
         <textarea name="notes" rows="3" placeholder="${esc(tr('notesPlaceholder'))}">${esc(a.notes ?? '')}</textarea></label>`;
@@ -444,6 +478,11 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
     $('.act-notes textarea')!.addEventListener('change', (e) => {
       void save({ notes: (e.target as HTMLTextAreaElement).value.trim() || undefined });
     });
+    // Delegated: the field is rebuilt when the shoes change.
+    $('.act-notes')!.addEventListener('change', (e) => {
+      const select = e.target as HTMLSelectElement;
+      if (select.name === 'shoe') void save({ shoeId: select.value || undefined });
+    });
 
     $('.act-export')!.addEventListener('click', () => downloadActivityGpx(r.points, r.activity.name));
     $('.act-delete')!.addEventListener('click', async () => {
@@ -461,9 +500,20 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
     });
   }
 
-  async function load() {
-    const [activity, points, settings] = await Promise.all([getActivity(id), getTrack(id), getSettings()]);
+  /** Shoes changed (here or in another tab): only the shoe field is rebuilt, not the map and charts. */
+  async function reloadShoes() {
+    const list = await loadShoes();
     if (disposed) return;
+    shoes = list;
+    const field = page.querySelector('.act-shoe');
+    if (!report || !field) return;
+    field.outerHTML = shoeFieldHtml(report.activity);
+  }
+
+  async function load() {
+    const [activity, points, settings, shoeList] = await Promise.all([getActivity(id), getTrack(id), getSettings(), loadShoes()]);
+    if (disposed) return;
+    shoes = shoeList;
     if (!activity || points.length < 2) {
       notFound = true;
       renderNotFound();
@@ -477,6 +527,9 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
     onLangChange(() => {
       if (report) render();
       else if (notFound) renderNotFound();
+    }),
+    onDataChange((store) => {
+      if (store === 'shoes') void reloadShoes();
     }),
   );
   void load();

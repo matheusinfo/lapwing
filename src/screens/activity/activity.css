@@ -464,8 +464,12 @@
   flex-wrap: wrap;
   gap: 12px 24px;
 }
-.act-root .act-rpe select {
+.act-root .act-rpe select,
+.act-root .act-shoe select {
   max-width: 220px;
+}
+.act-root .act-shoe-add {
+  padding: 6px 0;
 }
 .act-root .act-notes textarea {
   resize: vertical;

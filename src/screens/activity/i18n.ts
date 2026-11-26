@@ -164,6 +164,11 @@ const en = {
   rpe10: '10 · Maximal',
   notes: 'Notes',
   notesPlaceholder: 'Weather, shoes, how your legs felt…',
+  shoe: 'Shoe',
+  shoeNone: 'No shoe',
+  shoeRetired: 'Retired',
+  shoeUnknown: 'Deleted shoe',
+  shoeAdd: 'Add your shoes',
   compare: 'Compare',
 };
 
@@ -321,6 +326,11 @@ const ptBR: Record<keyof typeof en, string> = {
   rpe10: '10 · Máximo',
   notes: 'Anotações',
   notesPlaceholder: 'Clima, tênis, como estavam as pernas…',
+  shoe: 'Tênis',
+  shoeNone: 'Sem tênis',
+  shoeRetired: 'Aposentados',
+  shoeUnknown: 'Tênis excluído',
+  shoeAdd: 'Cadastrar tênis',
   compare: 'Comparar',
 };
 
