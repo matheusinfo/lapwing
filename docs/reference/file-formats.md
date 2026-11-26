@@ -235,7 +235,7 @@ Desempenho de referência: um arquivo real com ~350 atividades importou em menos
 
 Códigos de erro por linha: `empty`, `columns`, `json`, `date`, `kind`, `distance`, `duration`, `pace`, `steps`, `status`.
 
-Exportação (`exportPlanCsv`): ordenado por data; `steps` e `status` só aparecem se algum treino os usa. Modelo baixável (`csvTemplate`, gerado para 2026-11-01):
+Exportação (`exportPlanCsv`): ordenado por data; `steps` e `status` só aparecem se algum treino os usa. A coluna `route` (por último) só aparece se algum treino tem uma rota salva que existe: traz o **nome** da rota (o nome padrão, **Rota de corrida**, se ela não tiver nome), só para leitura; a importação ignora essa coluna (como qualquer coluna desconhecida) e não liga treinos a rotas. Modelo baixável (`csvTemplate`, gerado para 2026-11-01):
 
 ```csv
 date,kind,title,distance_km,duration,pace,description,steps
@@ -248,7 +248,7 @@ date,kind,title,distance_km,duration,pace,description,steps
 
 ## JSON de plano
 
-Entrada aceita (`parsePlanJson`): objeto `{ name?, goal?, raceDate?, workouts: [...] }` ou só o array de treinos. Cada item usa `date`, `kind` (ou `type`), `title` (ou `name`), `distanceKm` (ou `distance_km`, `km`), `duration`, `pace`, `description`, `steps` (array de `WorkoutStep` ou texto curto), `status`. `goal` deve ser um `PlanGoal`; `raceDate` em `YYYY-MM-DD`. A escolha entre CSV e JSON (`parsePlanFile`) usa a extensão `.json` ou o primeiro caractere `{`/`[`.
+Entrada aceita (`parsePlanJson`): objeto `{ name?, goal?, raceDate?, workouts: [...] }` ou só o array de treinos. Cada item usa `date`, `kind` (ou `type`), `title` (ou `name`), `distanceKm` (ou `distance_km`, `km`), `duration`, `pace`, `description`, `steps` (array de `WorkoutStep` ou texto curto), `status`, `routeId`. `routeId` só é mantido se for o id de uma rota salva **neste aparelho** (`parsePlanFile(text, name, { routeIds })`, com os ids da store `routes`); senão o treino entra sem rota. Ids de rota são locais (só existem no aparelho que criou a rota e nos sincronizados com ele), então um arquivo de outra instalação nunca cria um vínculo para uma rota inexistente. `route` (nome) é ignorado na leitura. `goal` deve ser um `PlanGoal`; `raceDate` em `YYYY-MM-DD`. A escolha entre CSV e JSON (`parsePlanFile`) usa a extensão `.json` ou o primeiro caractere `{`/`[`.
 
 Modelo baixável (`jsonTemplate`, 2026-11-01; mesmos treinos do CSV, `steps` como texto):
 
@@ -269,7 +269,7 @@ Modelo baixável (`jsonTemplate`, 2026-11-01; mesmos treinos do CSV, `steps` com
 }
 ```
 
-Exportação (`exportPlanJson`) acrescenta `"format": "lapwing-plan", "version": 1` (ignorados na leitura) e grava `steps` como objetos sem `id` (`stripStepIds`):
+Exportação (`exportPlanJson`) acrescenta `"format": "lapwing-plan", "version": 1` (ignorados na leitura), grava `steps` como objetos sem `id` (`stripStepIds`) e, num treino com rota, `"routeId"` e `"route"` (o nome, só quando a rota ainda existe; ex.: `"routeId": "3f2a…", "route": "Volta do Ingá"`):
 
 ```json
 { "type": "repeat", "times": 8, "steps": [
@@ -326,7 +326,7 @@ Mapeamento de tipos: `wu` → `warmup`, `run` → `active`, `rec` → `recovery`
 ## ICS (`exportIcs`)
 
 - RFC 5545: `VCALENDAR` com `PRODID:-//Lapwing//Training plans//EN`, `X-WR-CALNAME`; um `VEVENT` de dia inteiro por treino (`DTSTART;VALUE=DATE` / `DTEND` no dia seguinte), `UID:<id>@lapwing`, `CATEGORIES` = nome do tipo, `TRANSP:TRANSPARENT`.
-- `DESCRIPTION`: alvo, estrutura e descrição (textos no idioma atual).
+- `DESCRIPTION`: alvo, estrutura, rota salva (`Route: <nome> · <distância>` / `Rota: …`, só se a rota existe) e descrição (textos no idioma atual).
 - Escape de `\ ; ,` e quebras; linhas dobradas em 75 octetos sem cortar caracteres UTF-8; fim de linha `CRLF`.
 - Exportação de plano: filtro `selectWorkouts` (descanso opcional, a partir de uma data).
 
@@ -349,6 +349,7 @@ END:VEVENT
 - `TrainingCenterDatabase` v2, seção `<Workouts>`, `Sport="Running"`. Só tipos de corrida (`RUNNING_KINDS`: `easy`, `long`, `tempo`, `intervals`, `recovery`, `race`).
 - `Name`: 1–15 caracteres, únicos (sufixo numérico); com `schedule` o nome começa com `MM-DD` e há `<ScheduledOn>`.
 - Passos: `effectiveSteps` — os `steps` do treino ou um passo único com distância/duração e pace ±10 s.
+- `<Notes>`: o mesmo texto do `DESCRIPTION` do ICS (`workoutDetails`), com a rota salva quando houver.
 
 | Passo | TCX |
 |---|---|

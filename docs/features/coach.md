@@ -34,16 +34,18 @@ As respostas usam os seus números: volume das últimas semanas, corridas recent
    - “na rota *nome*”: ele procura o nome entre as suas rotas salvas e lê aquela. Se nenhum nome bater (ou vários baterem), ele mostra as opções e pergunta.
 3. Ele usa a altimetria quilômetro a quilômetro da rota e cruza com seus treinos.
 
+Ligou a rota ao treino da prova (ou a outro treino) em **Treinos**? Então basta perguntar “como devo correr a prova?” ou “o longão de domingo tem muita subida?”: o treinador vê a rota no plano e lê a altimetria dela ([como ligar](routes.md#ligar-uma-rota-a-um-treino)).
+
 ## Detalhes
 
-- **O que o treinador recebe.** No começo de cada conversa o app monta um resumo dos seus dados (perfil e zonas, volume semanal das últimas 12 semanas, as 15 atividades mais recentes, melhores esforços e previsões dos últimos 90 dias, forma e alertas, plano ativo e metas). O plano ativo é o escolhido em **Treinos**, se ainda estiver aberto; senão, o plano aberto mais recente. Planos concluídos entram só como lista, com a data de conclusão. Esse resumo vale para a conversa inteira.
+- **O que o treinador recebe.** No começo de cada conversa o app monta um resumo dos seus dados (perfil e zonas, volume semanal das últimas 12 semanas, as 15 atividades mais recentes, melhores esforços e previsões dos últimos 90 dias, forma e alertas, plano ativo e metas). Um treino ligado a uma rota salva aparece com o nome, o id e a distância da rota (`route "Nome" (id …, 10.20 km)`), para o treinador poder ler a altimetria dela com `get_saved_route`; uma rota excluída não aparece. O plano ativo é o escolhido em **Treinos**, se ainda estiver aberto; senão, o plano aberto mais recente. Planos concluídos entram só como lista, com a data de conclusão. Esse resumo vale para a conversa inteira.
 - **Consultas.** Durante a conversa ele pode pedir ao app: a lista de corridas de um período, os detalhes de uma corrida (parciais por km, FC, altimetria, tempo nas zonas), o plano de treino completo, a lista das suas rotas salvas, uma rota salva (distância, subida, descida e altimetria por km) e a rota aberta em **Rotas**. Essas consultas rodam no seu navegador, com os dados mais recentes.
 
   | Ferramenta (`src/screens/coach/tools.ts`) | O que devolve |
   |---|---|
   | `list_runs` | Atividades de um período |
   | `get_run_details` | Uma atividade em detalhe |
-  | `get_training_plan` | O plano ativo (ou outro, por id) |
+  | `get_training_plan` | O plano ativo (ou outro, por id), com a rota salva de cada treino (nome, id e distância) |
   | `get_current_route` | A rota aberta no editor deste aparelho (`lapwing:route-id`), com a altimetria por km |
   | `list_saved_routes` | Rotas salvas: id, nome, distância, subida, data da última mudança e qual está aberta |
   | `get_saved_route` | Uma rota salva por id, com a altimetria por km |

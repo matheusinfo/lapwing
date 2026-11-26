@@ -2,7 +2,7 @@
 # Treinos — planos, treinos estruturados e exportação
 
 > **Árvore:** [docs](../README.md) › [features](README.md) › training
-> **Resumo:** Crie ou importe um plano de treino, veja cada semana, remarque treinos quando perder dias, deixe o app ligar suas corridas aos treinos e mande os treinos para o calendário ou o relógio.
+> **Resumo:** Crie ou importe um plano de treino, veja cada semana, remarque treinos quando perder dias, ligue um treino a uma rota salva, deixe o app ligar suas corridas aos treinos e mande os treinos para o calendário ou o relógio.
 > **Tela:** `#/training` (semana escolhida: `#/training?week=AAAA-MM-DD`) · **Código:** `src/screens/training/`
 
 ## Para que serve
@@ -28,10 +28,18 @@ Com mais de um plano, troque entre eles no seletor **Plano**. Os botões ao lado
 ### 2. Adicionar e editar treinos
 
 1. Clique em **Adicionar treino**, ou no **+** de um dia da semana.
-2. Preencha **Data**, **Tipo**, **Título** (opcional), **Distância (km)**, **Duração (h:mm:ss)**, **Pace alvo (min/km)** e **Descrição**.
+2. Preencha **Data**, **Tipo**, **Título** (opcional), **Distância (km)**, **Duração (h:mm:ss)**, **Pace alvo (min/km)**, **Rota** (opcional, veja abaixo) e **Descrição**.
 3. Clique em **Salvar**.
 
 Para editar, clique no treino. Na edição aparecem também **Situação** e **Corrida vinculada**, o botão **Excluir** e, se houver corrida ligada, **Abrir relatório da corrida**.
+
+**Rota do treino.** Vai correr num percurso que você desenhou em **Rotas** (o longão no parque, o percurso da prova)? Escolha-o em **Rota**. A lista mostra as rotas de **Minhas rotas**, da mais recente para a mais antiga, com o nome e a distância; **Nenhuma** tira a rota do treino.
+
+- Se o treino ainda não tem **Distância**, ela é preenchida com a distância da rota. Uma distância que você digitou nunca é trocada.
+- Ao lado da escolha aparece **Abrir rota**, que abre o percurso no editor de **Rotas**.
+- Na semana, o treino ganha um pequeno ícone de rota depois do tipo (passe o mouse sobre ele para ver o nome). Na tela **Hoje**, o treino do dia mostra **Abrir rota** com o nome e a distância ([today.md](today.md)).
+- Renomeou ou mudou a rota? O treino mostra o nome e a distância novos. Excluiu a rota? O treino continua igual, só que sem rota; ao editar o treino, aparece **Rota excluída** (salvar mantém assim, escolha **Nenhuma** ou outra rota para trocar). Se a rota voltar (por exemplo, quando chega pela [sincronização](settings/sync.md)), o treino volta a mostrá-la.
+- Sem rotas salvas, aparece **Nenhuma rota salva ainda: desenhe uma em Rotas.** Veja [Rotas](routes.md#ligar-uma-rota-a-um-treino).
 
 **Tipos de treino:** **Corrida leve**, **Longão** (corrida longa), **Tempo run** (ritmo forte e controlado), **Intervalado** (tiros), **Regenerativo** (bem leve), **Prova**, **Descanso** e **Fortalecimento / cross** (academia, bike etc.).
 
@@ -97,7 +105,7 @@ Em um plano concluído, o arrastar de treinos e **Mover treinos** não aparecem.
 Quando o plano acaba (a prova passou, ou você desistiu dele), clique em **Concluir plano**, no topo do cartão do plano, e confirme. A partir daí o plano fica **só para consulta**:
 
 - As corridas feitas depois da conclusão **não entram mais nele**: não são ligadas aos treinos, não aparecem como **Corrida extra** e não somam em **Corrido** nem no gráfico. As corridas de antes continuam valendo, mesmo que você as importe depois.
-- Os treinos não podem ser alterados: somem **Adicionar treino**, o **+** dos dias, o **✓** de **Marcar como feito**, o arrastar de corridas e de treinos, **Mover treinos** e o **Editar plano**. Clicar num treino abre **Ver treino**, com tudo bloqueado, mas ainda dá para exportar o treino (FIT, TCX, ICS).
+- Os treinos não podem ser alterados: somem **Adicionar treino**, o **+** dos dias, o **✓** de **Marcar como feito**, o arrastar de corridas e de treinos, **Mover treinos** e o **Editar plano**. Clicar num treino abre **Ver treino**, com tudo bloqueado, mas ainda dá para exportar o treino (FIT, TCX, ICS) e, se ele tiver rota, usar **Abrir rota**.
 - No lugar da contagem da prova aparece **✓ Concluído em *data***, e no seletor **Plano** o nome ganha um **✓** na frente.
 - **Exportar** e **Excluir plano** continuam disponíveis.
 - **Hoje** e o **Treinador** deixam de usar o plano concluído e passam para o plano aberto mais recente (se houver).
@@ -116,6 +124,12 @@ Clique no ícone **Exportar** do plano, escolha o formato e clique em **Baixar**
 | **Lapwing (.json)** | Cópia completa do plano, para importar de novo aqui ou em outro aparelho. |
 
 Opções: **Somente treinos de hoje em diante** (ligada por padrão para .ics e .tcx) e **Incluir dias de descanso** (ligada por padrão para .csv e .json; não existe no .tcx, que só leva treinos de corrida).
+
+**Treinos com rota.** A rota vai pelo nome e pela distância, porque o link de uma rota só funciona dentro do app:
+
+- **.ics** e **.tcx**: a descrição (as notas, no .tcx) ganha a linha **Rota: *nome* · *distância***.
+- **.csv**: uma coluna `route` com o nome da rota (só aparece se algum treino tiver rota). Ela é só para leitura: ao importar o CSV, nenhum treino é ligado a rota.
+- **.json**: cada treino com rota leva `routeId` (o identificador da rota) e `route` (o nome). Ao importar, o treino volta a ser ligado à rota **só se essa rota existir neste aparelho** (o mesmo aparelho, ou outro com a [sincronização](settings/sync.md)); vinda de outra instalação, o treino entra sem rota. Assim nunca fica um treino ligado a uma rota que não existe aqui.
 
 Para **um treino só**, abra o treino e use **Exportar treino**: **FIT (relógio)**, **TCX** ou **ICS** (só para tipos de corrida).
 
@@ -158,6 +172,7 @@ Para **um treino só**, abra o treino e use **Exportar treino**: **FIT (relógio
 - **Limites:** repetições de 1 a 99, com um nível de bloco; zona de FC de 1 a 5 ou 30–250 bpm.
 - **Estimativas** sem pace alvo usam o pace leve do plano (a mediana dos treinos leves, longões e regenerativos) ou 6:00 min/km.
 - **Excluir plano** pede confirmação e apaga também todos os treinos dele. As corridas continuam salvas.
+- **Rota do treino:** guardada como o identificador da rota salva (`routeId`). Arrastar o treino, **Mover treinos**, marcar como feito, ligar uma corrida e **Concluir plano** mantêm a rota. Excluir a rota não muda o treino: ele só deixa de mostrá-la.
 
 ## Dicas
 
@@ -167,7 +182,8 @@ Para **um treino só**, abra o treino e use **Exportar treino**: **FIT (relógio
 - Trocou o treino de dia (por exemplo, fez na segunda o leve de terça)? Arraste a **Corrida extra** até o treino de terça. Se o treino era da semana anterior, mude para **2 semanas** antes de arrastar.
 - Perdeu dois dias de treino e quer manter a sequência do plano? Use **Mover treinos** a partir do primeiro dia perdido, com `2` dias. Os treinos que já não cabem antes da prova ficam como **Pulados** (ou escolha tirá-los do plano).
 - Vai correr na quinta em vez de terça? Arraste o treino de terça até a quinta antes de correr: a corrida de quinta passa a contar para ele sozinha.
-- Antes de trocar de aparelho, exporte o plano em **Lapwing (.json)** ou faça um backup completo.
+- Antes de trocar de aparelho, exporte o plano em **Lapwing (.json)** ou faça um backup completo. O backup leva também as rotas, então os treinos continuam ligados a elas.
+- Vai correr a prova num percurso conhecido? Desenhe-o (ou abra o GPX) em **Rotas** e escolha-o em **Rota** no treino da prova. Na véspera, peça ao [Treinador](coach.md) para simular a prova nele.
 
 ## Perguntas comuns
 
@@ -183,12 +199,16 @@ Clique em **Concluir plano** (veja [Concluir um plano](#6-concluir-um-plano)). E
 **Perdi alguns dias. Como empurro o resto do plano?**
 Use **Mover treinos** (veja [Remarcar treinos](#5-remarcar-treinos-dias-perdidos)). Os treinos feitos e a prova ficam onde estão, e nada passa do dia da prova.
 
+**Excluí uma rota. O que acontece com os treinos ligados a ela?**
+Nada muda neles: só deixam de mostrar a rota. Ao editar um desses treinos, **Rota** mostra **Rota excluída**; escolha outra rota ou **Nenhuma**.
+
 **Consigo mandar o plano inteiro para o relógio?**
 Em .tcx, pelo Garmin Connect (web). O arquivo FIT é feito um treino por vez.
 
 ## Veja também
 
 - [Hoje — o treino do dia na tela inicial](today.md)
+- [Rotas — desenhar o percurso de um treino](routes.md#ligar-uma-rota-a-um-treino)
 - [Análise — importar corridas](analysis.md) · [Histórico](history.md) · [Metas](insights.md)
 - [Formatos de arquivo: CSV/JSON de plano, ICS, TCX e FIT](../reference/file-formats.md)
 - [Modelo de dados (técnico)](../architecture/data-model.md)

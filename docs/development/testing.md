@@ -35,7 +35,7 @@
 | Importação com banco simulado | `strava-archive` (CSV, tipos, datas, `sniffFormat`, `importStravaArchive`, `importActivityFiles`) | jsdom |
 | Lógica com banco simulado | `backup`, `gear`, `sync` | Node |
 | Lógica com banco simulado e `localStorage` | `routes-library` (helpers de `data/routes.ts`, migração do rascunho, `OpenRoute`), `coach-routes` (ferramentas de rota do treinador) | jsdom |
-| Telas montadas | `activity-screen`, `activity-report-shoe`, `compare-screen`, `gear-screen`, `history-filters-screen`, `insights-screen`, `backup-section`, `strava-section`, `routes-screen` | jsdom |
+| Telas montadas | `activity-screen`, `activity-report-shoe`, `compare-screen`, `gear-screen`, `history-filters-screen`, `insights-screen`, `backup-section`, `strava-section`, `routes-screen`, `training-routes` (rota de um treino: semana, diálogo, arquivos de plano, remarcação) | jsdom |
 | App instalável (lógica pura e build) | `pwa-sw` (`routeRequest` na raiz e em subcaminho, caches, share target), `pwa-build` (plugin: `sw.js` lista todos os arquivos e o build id só muda com o conteúdo; manifesto e ícones), `pwa-shared` (arquivos compartilhados num Cache API em memória) | Node |
 | App instalável (página) | `pwa-update` (fluxo de atualização com workers e registro falsos, `shouldAutoUpdate`, aviso em en/pt-BR), `pwa-share-import` (tela Análise recebendo arquivos compartilhados) | jsdom |
 

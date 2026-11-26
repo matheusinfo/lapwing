@@ -12,6 +12,7 @@ A tela **Rotas** é um editor de percursos. Você clica no mapa e o app liga os 
 - descobrir quanto mede uma volta antes de sair para correr;
 - planejar um treino longo com a distância certa;
 - guardar seus percursos em **Minhas rotas** e abri-los de novo quando quiser (também em outro aparelho, com a [sincronização](settings/sync.md));
+- ligar um percurso a um treino do plano, para abri-lo direto de **Treinos** ou de **Hoje** ([veja como](#ligar-uma-rota-a-um-treino));
 - salvar o percurso como arquivo **GPX** (o formato de trajeto que relógios e apps como Strava e Garmin entendem).
 
 É a tela que abre quando você entra no app.
@@ -52,7 +53,7 @@ O botão **Minhas rotas** (ícone de lista no topo do painel; no celular, ao lad
 |---|---|
 | Abrir uma rota | Clique nela. O mapa se ajusta ao percurso |
 | Renomear | Lápis ao lado da rota, digite e tecle **Enter** (**Esc** cancela). O campo **Nome da rota** também renomeia a rota aberta |
-| Excluir | Lixeira ao lado da rota e confirme em **Excluir rota**. Não pode ser desfeito; se era a rota aberta, o editor começa uma rota nova |
+| Excluir | Lixeira ao lado da rota e confirme em **Excluir rota**. Não pode ser desfeito; se era a rota aberta, o editor começa uma rota nova. Treinos ligados a ela continuam no plano, só que sem rota |
 | Começar uma rota nova | **Nova rota** no topo da lista (ou o botão **+** do painel) |
 | Fechar a lista | **×**, **Esc** ou abrindo uma rota |
 
@@ -66,6 +67,22 @@ Como as rotas são guardadas:
 - **Link direto.** `#/routes?id=<id da rota>` abre aquela rota. O endereço da página acompanha a rota aberta, então dá para guardar o link nos favoritos.
 - **Em outros aparelhos.** Com a [sincronização](settings/sync.md), a lista é a mesma em todos os aparelhos. Se a rota aberta mudar em outro aparelho ou aba enquanto você não mexe nela, o editor mostra a versão nova; se ela for excluída lá, o editor começa uma rota nova e avisa (**Esta rota foi excluída em outro aparelho ou aba.**). Se você estiver editando, a sua versão é a que fica.
 - **Rotas de versões antigas.** Antes, o editor guardava uma rota só. Na primeira vez que a versão nova abre, essa rota vira uma rota salva (e continua aberta no editor). O mesmo acontece se você restaurar um [backup](settings/backup.md) antigo.
+
+### Ligar uma rota a um treino
+
+Um treino do plano pode ter uma rota salva: o percurso do longão, do treino de subida ou da prova.
+
+1. Desenhe a rota (ou abra o GPX) e dê um nome a ela. Ela fica em **Minhas rotas**.
+2. Em **Treinos**, abra o treino (ou **Adicionar treino**) e escolha a rota em **Rota**. A lista mostra o nome e a distância de cada rota, da mais recente para a mais antiga.
+3. Se o treino ainda não tinha distância, ele fica com a distância da rota. Clique em **Salvar**.
+
+Depois disso:
+
+- na semana de **Treinos**, o treino mostra um pequeno ícone de rota; ao abrir o treino, **Abrir rota** leva para cá, com a rota aberta no editor (`#/routes?id=<id>`);
+- em **Hoje**, o treino do dia mostra **Abrir rota** com o nome e a distância, e os **Próximos treinos** ganham um ícone de rota;
+- o [Treinador](coach.md) vê qual rota cada treino usa e pode ler a altimetria dela (“como devo correr o longão de domingo?”).
+
+Renomear ou mudar a rota aparece nos treinos na hora. Excluir a rota não apaga nem altera os treinos: eles só deixam de mostrá-la. Mais detalhes em [Treinos](training.md#2-adicionar-e-editar-treinos).
 
 ### Abrir um GPX que você já tem
 
@@ -143,4 +160,5 @@ Não aqui. Rotas desenhadas não têm horário. Para ver relatórios, importe um
 - [Motor de rotas (técnico)](../architecture/routing-engine.md)
 - [Modelo de dados: `SavedRoute` (técnico)](../architecture/data-model.md#rotas-salvas-srcdatatypests)
 - [Treinador — simular uma prova numa rota](coach.md)
+- [Treinos — ligar uma rota a um treino](training.md#2-adicionar-e-editar-treinos)
 - [Serviços externos: OpenFreeMap e BRouter](../architecture/external-services.md)

@@ -22,11 +22,12 @@ A tela **Hoje** responde, num relance, à pergunta “o que eu faço hoje?”. E
 1. Abra o app (ou clique em **Hoje** no menu).
 2. Leia o **Treino de hoje**:
    - o tipo (por exemplo **Intervalado**), o título, a situação (**A fazer**, **✓ Feito**, **Parcial**…) e as metas de distância, tempo e pace;
+   - se o treino tem uma rota, o link **Abrir rota**, com o nome e a distância da rota: ele abre o percurso em **Rotas**;
    - num treino estruturado, o desenho das etapas e a lista delas, com os blocos de repetição (por exemplo **6×** 800 m @ 4:05–4:15 /km);
    - a descrição do treino.
 3. Vai correr com relógio Garmin? Clique em **FIT (relógio)** para baixar o treino ([como copiar para o relógio](training.md#colocar-um-treino-fit-no-relógio-garmin)).
 4. Depois de importar a corrida em **Análise**, o treino passa para **✓ Feito** e o botão vira um link para a corrida.
-5. Embaixo, veja **Corrido na semana** (km corridos de segunda até hoje / km planejados na semana), **Treinos na semana** (feitos / total) e os **Próximos treinos**. **Abrir em Treinos** leva para a semana atual.
+5. Embaixo, veja **Corrido na semana** (km corridos de segunda até hoje / km planejados na semana), **Treinos na semana** (feitos / total) e os **Próximos treinos** (um ícone de rota ao lado do nome abre a rota do treino). **Abrir em Treinos** leva para a semana atual.
 6. À direita (ou abaixo, no celular), confira **Como você está**, **Metas**, **Última corrida** e, quando houver aviso, **Tênis**. Cada cartão tem um link para a tela completa.
 
 ## Detalhes
@@ -40,6 +41,7 @@ A tela **Hoje** responde, num relance, à pergunta “o que eu faço hoje?”. E
 - **FIT (relógio)** só aparece em treinos de corrida que ainda estão **A fazer** (sem corrida ligada e sem marcação à mão de feito ou pulado).
 - **Contagem da prova**: com data de prova no plano, o topo mostra **Faltam *N* dias para a prova** até o dia da prova.
 - **Próximos treinos**: os 3 seguintes depois de hoje, sem dias de descanso e sem os que você já marcou à mão (feito ou pulado).
+- **Rota do treino**: a rota escolhida em **Rota**, ao editar o treino em **Treinos** ([training.md](training.md#2-adicionar-e-editar-treinos)). O link leva para `#/routes?id=<id da rota>`. Se a rota foi excluída, o treino aparece sem rota. Num dia de descanso a rota não aparece.
 - **Corrido na semana** soma todas as corridas de rua e trail da semana (de segunda a domingo), mais os treinos marcados como feitos à mão sem corrida, como no cartão da semana em **Treinos**.
 
 ### Como você está
@@ -72,7 +74,7 @@ Sem nenhuma corrida, plano ou meta, a tela mostra **Boas-vindas ao Lapwing** com
 
 ### Tela aberta o dia todo
 
-Se a tela fica aberta (por exemplo, num tablet ou num display na parede), ela passa sozinha para o dia seguinte depois da meia-noite. Ela também se atualiza quando você importa uma corrida ou muda um plano, uma meta, um tênis ou um ajuste, inclusive em outra aba. Quando sai uma versão nova do Lapwing, a tela **Hoje** se atualiza sozinha depois de 5 minutos sem ninguém tocar (ou ao ir para segundo plano), sem precisar do botão **Atualizar** ([como chegam as atualizações](../getting-started/install-app.md#como-chegam-as-atualizações)).
+Se a tela fica aberta (por exemplo, num tablet ou num display na parede), ela passa sozinha para o dia seguinte depois da meia-noite. Ela também se atualiza quando você importa uma corrida ou muda um plano, uma meta, um tênis, uma rota ou um ajuste, inclusive em outra aba. Das rotas, a tela lê só as dos treinos de hoje em diante, uma a uma (sem carregar o mapa). Quando sai uma versão nova do Lapwing, a tela **Hoje** se atualiza sozinha depois de 5 minutos sem ninguém tocar (ou ao ir para segundo plano), sem precisar do botão **Atualizar** ([como chegam as atualizações](../getting-started/install-app.md#como-chegam-as-atualizações)).
 
 ## Dicas
 

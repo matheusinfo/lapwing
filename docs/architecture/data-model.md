@@ -190,6 +190,7 @@ Modelo de gravação (tela `screens/routes`, classe `OpenRoute` em `session.ts`)
 | `linkedActivityId?` | vínculo manual; vence o casamento automático |
 | `unlinked?` | nunca casar automaticamente |
 | `steps?` | `WorkoutStep[]`; com passos, `distance`/`duration` costumam ser estimativas |
+| `routeId?` | id em `routes` (`SavedRoute`) do percurso do treino ([Treinos](../features/training.md#2-adicionar-e-editar-treinos)). Fica quando a rota é excluída: as telas não mostram nada (o diálogo mostra **Rota excluída**) e a rota volta se o registro voltar (ex.: pela sincronização). Mantido ao mover, marcar e concluir. Ids são locais: o JSON de plano leva `routeId` + nome, mas a importação só religa ids que existem em `routes` ([file-formats.md](../reference/file-formats.md#json-de-plano)). Helpers puros em `screens/training/route-link.ts` (`RouteRef`, `routeLookup`, `routeOf`, `routeText`); Hoje lê só as rotas dos treinos de hoje em diante, por id |
 
 `WorkoutDraft = Omit<PlannedWorkout, 'id' | 'planId'>`. Status calculado (`WorkoutStatus`): `done`, `partial`, `missed`, `upcoming`, `rest`, `skipped`.
 
