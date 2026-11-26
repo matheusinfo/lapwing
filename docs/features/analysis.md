@@ -91,7 +91,7 @@ O relatório tem, de cima para baixo:
 
 1. **Cabeçalho**: nome da corrida (clique para renomear), tipo (**Corrida**, **Trail**, **Caminhada** ou **Atividade**), data e hora, nome do arquivo, e os botões **Comparar**, **Exportar GPX** e **Excluir**.
 2. **Números principais**: **Distância**, **Tempo em movimento**, **Tempo total** (com quanto tempo você ficou parado), **Pace médio**, **Melhor 1 km**, **Ganho de elevação**, **Perda de elevação**, **Elevação mín. / máx.**, **FC média**, **FC máxima**, **Cadência média**, **Cadência máxima**, **Temperatura**, **Potência média** e **Potência máxima**. Só aparece o que o arquivo tem.
-3. **Percurso**: o mapa com o trajeto colorido. Em **Colorir por**, escolha **Pace** ou **Frequência cardíaca**. A legenda vai de **mais lento** a **mais rápido** (ou de **menor** a **maior**).
+3. **Percurso**: o mapa com o trajeto colorido. Em **Colorir por**, escolha **Pace** ou **Frequência cardíaca**. A legenda vai de **mais lento** a **mais rápido** (ou de **menor** a **maior**). A escolha vale para aquela corrida enquanto o app está aberto: continua ao trocar o tema ou o idioma e ao voltar à corrida, não passa para outras corridas e volta a **Pace** ao recarregar a página.
 4. **Melhores esforços**: seu tempo mais rápido dentro da corrida em **400 m**, **1 km**, **1 milha**, **5 km**, **10 km** e **Meia maratona** (só as distâncias que a corrida cobre).
 5. **Carga de treino**: **TRIMP** e **Desacoplamento aeróbico** (veja Detalhes).
 6. **Ao longo da corrida**: gráficos de pace, frequência cardíaca, elevação, cadência e potência pela distância. Passe o mouse sobre um gráfico para ver o mesmo ponto em todos e no mapa.

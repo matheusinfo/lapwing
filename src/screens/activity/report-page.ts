@@ -97,13 +97,22 @@ function computeReport(activity: Activity, points: TrackPoint[], settings: Athle
   };
 }
 
+/**
+ * The map colour mode picked with the toggle, per run id, for this page load.
+ * The screen is remounted when the theme changes (and when the user comes back
+ * to the run), so the choice lives here rather than in the mount. Keyed by run
+ * so it never carries over to another run; kept in memory only, so a reload
+ * starts on pace again.
+ */
+const chosenModes = new Map<string, ColorMode>();
+
 /** The "/activity/:id" page: everything we can tell about one run. */
 export function mountReportPage(root: HTMLElement, id: string): () => void {
   const cleanups: (() => void)[] = [];
   let disposed = false;
   let report: Report | null = null;
   let notFound = false;
-  let colorMode: ColorMode = 'pace';
+  let colorMode: ColorMode = chosenModes.get(id) ?? 'pace';
   /** Every shoe, for the run's shoe picker. */
   let shoes: Shoe[] = [];
   /** Optional: the report works without them. */
@@ -434,6 +443,7 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
     const map = createReportMap($('.act-map')!, r.streams, r.samples, s.bounds);
     teardown.push(map.destroy);
     if (!s.has.time && colorMode === 'pace') colorMode = 'hr';
+    else if (!s.has.hr && colorMode === 'hr') colorMode = 'pace';
     const applyMode = (mode: ColorMode) => {
       colorMode = mode;
       $('.act-legend')!.innerHTML = legendHtml(map.setMode(mode), mode);
@@ -443,7 +453,11 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
     };
     applyMode(colorMode);
     page.querySelectorAll<HTMLButtonElement>('.act-toggle button').forEach((b) =>
-      b.addEventListener('click', () => applyMode(b.dataset.mode as ColorMode)),
+      b.addEventListener('click', () => {
+        const mode = b.dataset.mode as ColorMode;
+        chosenModes.set(id, mode);
+        applyMode(mode);
+      }),
     );
 
     // Charts along the run, linked to the map marker.

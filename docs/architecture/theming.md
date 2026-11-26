@@ -19,7 +19,7 @@
 1. **Antes da primeira pintura** — script inline no `<head>` de `index.html` lê `lapwing:theme`, resolve `system` com `matchMedia` e grava `document.documentElement.dataset.theme`. Evita o "flash" de tema errado.
 2. **Ao carregar `theme.ts`** — `readPref()` lê a preferência e `apply()` reaplica `data-theme` e ajusta `<meta name="theme-color">` para o valor de `--surface`.
 3. **Ao trocar** — `setThemePref(next)` grava, chama `onThemePrefChange` listeners e `apply()`. Se o tema efetivo mudou (e não é a primeira aplicação), chama os listeners de `onThemeChange`.
-4. **Remontagem** — `main.ts` assina `onThemeChange`, zera `currentRoute` e chama `show()`: a tela atual é desmontada e montada de novo, criando gráficos e mapas com as novas cores.
+4. **Remontagem** — `main.ts` assina `onThemeChange`, zera `currentRoute` e chama `show()`: a tela atual é desmontada e montada de novo, criando gráficos e mapas com as novas cores. Estado escolhido pelo usuário que precisa sobreviver a isso fica fora do `mount`: na URL (filtros do Histórico) ou em escopo de módulo (o modo de cor do mapa do relatório, `chosenModes` em `screens/activity/report-page.ts`, por corrida e só na memória).
 
 > Mantenha o script inline de `index.html` em sincronia com `THEME_KEY` e as regras de `theme.ts` (o próprio arquivo pede isso).
 
