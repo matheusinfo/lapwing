@@ -491,7 +491,8 @@ export const mount: ScreenMount = (root) => {
     leaveCurrent();
     open = OpenRoute.fresh();
     loaded = true;
-    const name = parsed.name ?? file.name.replace(/\.gpx$/i, '');
+    // The name field takes 80 characters; a GPX <name> can be longer.
+    const name = (parsed.name ?? file.name.replace(/\.gpx$/i, '')).trim().slice(0, 80);
     nameInput.value = name;
     const route = importedRoute(parsed.coords);
     state.load(route.waypoints, route.segments);

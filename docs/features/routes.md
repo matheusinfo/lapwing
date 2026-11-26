@@ -61,7 +61,8 @@ Como as rotas são guardadas:
 
 - **Salva sozinha.** Uma rota entra na lista quando ganha um nome ou o segundo ponto. Daí em diante, toda mudança nela (pontos, caminho, nome) é guardada cerca de 0,3 s depois. Uma rota sem nome e com um ponto só não é guardada.
 - **O caminho vai junto.** A rota salva guarda os pontos e o desenho do caminho já buscado, então abrir uma rota não consulta o BRouter de novo.
-- **Rota vazia some.** Se uma rota salva fica sem nome e com menos de 2 pontos (por exemplo, depois de **Limpar rota**) e você passa para outra, ela é tirada da lista.
+- **Rota vazia some.** Se uma rota salva fica sem nome e com menos de 2 pontos (por exemplo, depois de **Limpar rota**, ou renomeada para nada), ela não aparece em **Minhas rotas** (só enquanto está aberta) e, quando você passa para outra, é apagada.
+- **Nome de GPX.** O nome vem do `<name>` do arquivo (ou do nome do arquivo), cortado em 80 caracteres, como o campo de nome.
 - **A última rota volta.** O app lembra qual rota estava aberta neste aparelho e a abre de novo na próxima visita.
 - **Desfazer vale para a rota aberta.** Ao abrir outra rota ou começar uma nova, o histórico de desfazer recomeça.
 - **Link direto.** `#/routes?id=<id da rota>` abre aquela rota. O endereço da página acompanha a rota aberta, então dá para guardar o link nos favoritos.

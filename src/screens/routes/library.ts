@@ -1,3 +1,4 @@
+import { routeQualifies } from '../../data/routes';
 import type { SavedRoute } from '../../data/types';
 import { formatDate, formatDistance } from '../../format';
 import { t } from '../../i18n';
@@ -138,7 +139,9 @@ export function createLibrary(root: HTMLElement, actions: LibraryActions, signal
       if (open) actions.refresh();
     },
     render(next, current) {
-      routes = next;
+      // A route left with no name and under 2 points (renamed to nothing, or
+      // cleared) isn't worth listing, except the one being edited.
+      routes = next && next.filter((r) => r.id === current || routeQualifies(r.name, r.waypoints.length));
       openId = current;
       draw();
     },
