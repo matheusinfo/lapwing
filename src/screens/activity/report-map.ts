@@ -2,13 +2,17 @@ import { createBaseMap, maplibregl, whenLoaded } from '../../map/base';
 import type { Feature } from 'geojson';
 import type { TrackPoint } from '../../data/types';
 import { binOf, indexAt, quantileBreaks, type Sample, type Streams } from './calc';
+import { cssVar } from '../../ui/theme';
 
 export type ColorMode = 'pace' | 'hr';
 
-/** Sequential single-hue ramps, light → dark (darker = faster / higher HR). */
+/** Ramp steps 1–5 from the --map-pace-N / --map-hr-N tokens. */
+const ramp = (mode: ColorMode, fallback: string[]) => fallback.map((c, i) => cssVar(`--map-${mode}-${i + 1}`, c));
+
+/** Sequential single-hue ramps, light → dark (darker = faster / higher HR); read from the theme tokens. */
 export const RAMPS: Record<ColorMode, string[]> = {
-  pace: ['#a5d8ff', '#74c0fc', '#339af0', '#1c7ed6', '#1864ab'],
-  hr: ['#ffc9c9', '#ffa8a8', '#ff6b6b', '#f03e3e', '#c92a2a'],
+  get pace() { return ramp('pace', ['#a5d8ff', '#74c0fc', '#339af0', '#1c7ed6', '#1864ab']); },
+  get hr() { return ramp('hr', ['#ffc9c9', '#ffa8a8', '#ff6b6b', '#f03e3e', '#c92a2a']); },
 };
 
 const SOURCE = 'act-track';

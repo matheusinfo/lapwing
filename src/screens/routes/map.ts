@@ -7,8 +7,6 @@ const DEFAULT_VIEW = { center: [-51.9367, -23.4244] as [number, number], zoom: 1
 
 const SOURCE_ID = 'route';
 export const ROUTE_HIT_LAYER = 'route-hit';
-export const ROUTE_COLOR = '#e8590c';
-const PENDING_COLOR = '#7c8691';
 
 function loadView(): { center: [number, number]; zoom: number } {
   try {
@@ -57,6 +55,9 @@ export function createRouteMap(container: HTMLElement): { map: maplibregl.Map; r
 }
 
 function addRouteLayers(map: maplibregl.Map): void {
+  // Read when the layers are created; the screen remounts on a theme change.
+  const routeColor = cssVar('--map-route', '#e8590c');
+  const pendingColor = cssVar('--map-route-pending', '#7c8691');
   map.addSource(SOURCE_ID, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
   map.addLayer({
@@ -72,7 +73,7 @@ function addRouteLayers(map: maplibregl.Map): void {
     source: SOURCE_ID,
     filter: ['==', ['get', 'status'], 'ready'],
     layout: { 'line-join': 'round', 'line-cap': 'round' },
-    paint: { 'line-color': ROUTE_COLOR, 'line-width': 4.5 },
+    paint: { 'line-color': routeColor, 'line-width': 4.5 },
   });
   // Waiting for the router (grey) or fell back to a straight line (orange).
   map.addLayer({
@@ -82,7 +83,7 @@ function addRouteLayers(map: maplibregl.Map): void {
     filter: ['!=', ['get', 'status'], 'ready'],
     layout: { 'line-join': 'round' },
     paint: {
-      'line-color': ['match', ['get', 'status'], 'failed', ROUTE_COLOR, PENDING_COLOR],
+      'line-color': ['match', ['get', 'status'], 'failed', routeColor, pendingColor],
       'line-width': 4,
       'line-dasharray': [1.2, 1.2],
     },

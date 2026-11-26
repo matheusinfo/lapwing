@@ -4,9 +4,6 @@ import { t } from './i18n';
 import type { WeekVolume } from './progress';
 import { shortDate } from './view';
 
-/** Planned volume colour (blue); "run" uses the app accent. Checked with the dataviz palette validator. */
-const PLANNED_COLOR = '#2a78d6';
-
 /**
  * Grouped bars of planned vs run km per week. The current week's label is
  * bold; clicking a bar opens that week.
@@ -24,7 +21,7 @@ export function weeklyChart(
     data: {
       labels: weeks.map((w) => shortDate(w.start)),
       datasets: [
-        { label: t('chartPlanned'), data: weeks.map((w) => w.planned / 1000), backgroundColor: PLANNED_COLOR, ...bar },
+        { label: t('chartPlanned'), data: weeks.map((w) => w.planned / 1000), backgroundColor: chartColors.planned, ...bar },
         { label: t('chartDone'), data: weeks.map((w) => w.actual / 1000), backgroundColor: chartColors.accent, ...bar },
       ],
     },

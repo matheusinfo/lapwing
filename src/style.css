@@ -59,6 +59,8 @@
   --backdrop: rgba(20, 24, 28, 0.45);
   --toast-bg: #2b3036;
   --toast-warn: #9a4a00;
+  /* Toast text, on --toast-bg, --toast-warn and --bad-fill. */
+  --toast-ink: #ffffff;
   /* Calendar heat levels 1–4 (one hue, light → strong). */
   --heat-1: #ff922b;
   --heat-2: #e8590c;
@@ -79,6 +81,28 @@
   --chart-cad: #7048e8;
   --chart-power: #f08c00;
   --chart-grid: #e9ecef;
+  /* Planned volume in the training chart (next to accent "run" bars). */
+  --chart-planned: #2a78d6;
+  /* Heart-rate zones 1–5, cool → hot (zone charts and swatches). */
+  --zone-1: #74c0fc;
+  --zone-2: #69db7c;
+  --zone-3: #ffd43b;
+  --zone-4: #ffa94d;
+  --zone-5: #ff6b6b;
+  /* Route editor line: routed (and fallback straight line) and waiting for the router. */
+  --map-route: #e8590c;
+  --map-route-pending: #7c8691;
+  /* Activity map track by pace / heart rate, 1 = low → 5 = high (light → dark). */
+  --map-pace-1: #a5d8ff;
+  --map-pace-2: #74c0fc;
+  --map-pace-3: #339af0;
+  --map-pace-4: #1c7ed6;
+  --map-pace-5: #1864ab;
+  --map-hr-1: #ffc9c9;
+  --map-hr-2: #ffa8a8;
+  --map-hr-3: #ff6b6b;
+  --map-hr-4: #f03e3e;
+  --map-hr-5: #c92a2a;
 
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
@@ -122,6 +146,7 @@
   --backdrop: rgba(0, 0, 0, 0.6);
   --toast-bg: #363b42;
   --toast-warn: #8f4a07;
+  --toast-ink: #ffffff;
   /* Dark → bright, so more distance still reads as "more" on a dark page. */
   --heat-1: #6b2a06;
   --heat-2: #a8420b;
@@ -137,6 +162,25 @@
   --chart-cad: #9775fa;
   --chart-power: #ffa94d;
   --chart-grid: #2c3137;
+  --chart-planned: #2a78d6;
+  --zone-1: #74c0fc;
+  --zone-2: #69db7c;
+  --zone-3: #ffd43b;
+  --zone-4: #ffa94d;
+  --zone-5: #ff6b6b;
+  --map-route: #e8590c;
+  --map-route-pending: #7c8691;
+  /* One step lighter than in light: #1864ab was 2.7:1 on --surface. */
+  --map-pace-1: #d0ebff;
+  --map-pace-2: #a5d8ff;
+  --map-pace-3: #74c0fc;
+  --map-pace-4: #339af0;
+  --map-pace-5: #1c7ed6;
+  --map-hr-1: #ffc9c9;
+  --map-hr-2: #ffa8a8;
+  --map-hr-3: #ff6b6b;
+  --map-hr-4: #f03e3e;
+  --map-hr-5: #c92a2a;
 }
 
 *,
@@ -712,7 +756,7 @@ textarea:focus {
   z-index: 50;
   max-width: min(440px, calc(100vw - 32px));
   padding: 10px 14px;
-  color: #ffffff;
+  color: var(--toast-ink);
   background: var(--toast-bg);
   border-radius: 10px;
   box-shadow: var(--shadow);

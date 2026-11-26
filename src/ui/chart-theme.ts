@@ -23,8 +23,10 @@ export const chartColors = {
   get accentHover() { return css('--accent-hover', '#c94c08'); },
   /** Page panel colour, e.g. for point borders that must stand out from lines. */
   get surface() { return css('--surface', '#ffffff'); },
-  /** Heart-rate zones 1–5, cool to hot. */
-  zones: ['#74c0fc', '#69db7c', '#ffd43b', '#ffa94d', '#ff6b6b'],
+  /** Planned volume in the training chart; "run" uses the accent. Checked with the dataviz palette validator. */
+  get planned() { return css('--chart-planned', '#2a78d6'); },
+  /** Heart-rate zones 1–5, cool to hot (--zone-1 … --zone-5). */
+  get zones() { return ['#74c0fc', '#69db7c', '#ffd43b', '#ffa94d', '#ff6b6b'].map((c, i) => css(`--zone-${i + 1}`, c)); },
 };
 
 Chart.defaults.font.family = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";

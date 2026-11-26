@@ -54,10 +54,12 @@ Definidos em `:root` (claro) e redefinidos em `:root[data-theme='dark']`.
 | Status suave | `--good-soft`, `--good-ink`, `--warn-soft`, `--warn-ink`, `--warn-line`, `--bad-soft`, `--bad-ink` |
 | Início/fim de trajeto | `--start`, `--end` |
 | Neutros | `--neutral`, `--neutral-strong` |
-| Sobreposições | `--backdrop`, `--toast-bg`, `--toast-warn`, `--shadow`, `--shadow-soft` |
+| Sobreposições | `--backdrop`, `--toast-bg`, `--toast-warn`, `--toast-ink` (texto do `#toast`), `--shadow`, `--shadow-soft` |
 | Calendário | `--heat-1` … `--heat-4` (no escuro a escala vai de escuro para claro) |
-| Mapa | `--map-casing` (halo sob linhas de rota) |
-| Gráficos | `--chart-pace`, `--chart-hr`, `--chart-ele`, `--chart-cad`, `--chart-power`, `--chart-grid` |
+| Mapa | `--map-casing` (halo sob linhas de rota); `--map-route` e `--map-route-pending` (linha do editor de rotas: roteada/reta e aguardando o roteador) |
+| Rampas do mapa da atividade | `--map-pace-1` … `--map-pace-5` e `--map-hr-1` … `--map-hr-5` (1 = baixo, 5 = alto; claro → escuro). No escuro a rampa de pace sobe um passo (`#d0ebff` … `#1c7ed6`), pois `#1864ab` ficava com contraste 2,7:1 sobre `--surface` |
+| Gráficos | `--chart-pace`, `--chart-hr`, `--chart-ele`, `--chart-cad`, `--chart-power`, `--chart-grid`, `--chart-planned` (volume planejado no gráfico de treinos) |
+| Zonas de FC | `--zone-1` … `--zone-5` (frio → quente; gráficos de zonas e amostras do cartão de zonas em Ajustes) |
 | Layout (não mudam com o tema) | `--radius`, `--nav-width`, `--nav-height` |
 
 Tokens locais de tela também podem ter versão escura, por exemplo `--trn-*` em `training.css` com `:root[data-theme='dark'] .trn-root { … }`, e `--cmp-a`/`--cmp-b` em `compare.css`, que apontam para `--chart-pace`/`--accent`.
@@ -69,18 +71,16 @@ Chart.js e MapLibre leem cores **na criação**; não há atualização ao vivo,
 | Biblioteca | Como pega as cores |
 |---|---|
 | Chart.js | `chartColors` em `src/ui/chart-theme.ts` são getters que chamam `cssVar('--chart-…')`; `applyThemeDefaults()` ajusta `Chart.defaults.color`/`borderColor` e é reexecutada em `onThemeChange` |
-| MapLibre | `mapStyleUrl()` escolhe `styles/liberty` (claro) ou `styles/dark` (escuro) do OpenFreeMap; camadas próprias usam `cssVar` (ex.: `--map-casing` no editor de rotas) |
+| MapLibre | `mapStyleUrl()` escolhe `styles/liberty` (claro) ou `styles/dark` (escuro) do OpenFreeMap; camadas próprias usam `cssVar` ao serem criadas (`--map-casing`/`--map-route*` no editor de rotas, `RAMPS` com getters para `--map-pace-*`/`--map-hr-*` em `screens/activity/report-map.ts`) |
 | CSS | `style.css` tem regras para os controles do MapLibre no tema escuro |
-
-Cores ainda fixas em código (não seguem tokens): `chartColors.zones` (zonas de FC), `ROUTE_COLOR`/`PENDING_COLOR` em `screens/routes/map.ts`, rampas de cor em `screens/activity/report-map.ts`, `PLANNED_COLOR` em `screens/training/chart.ts`, e o texto do `#toast` (`#ffffff`).
 
 ## Como adicionar uma cor
 
 1. Declare o token em `:root` **e** em `:root[data-theme='dark']` em `src/style.css` (com comentário de uso se não for óbvio).
 2. Em CSS, use `var(--meu-token)`; nunca hex direto em regras de tela.
-3. Em TypeScript (gráficos/mapas), leia com `cssVar('--meu-token', '#fallback')` no momento da criação. Para gráficos, prefira adicionar um getter em `chartColors`.
+3. Em TypeScript (gráficos/mapas), leia com `cssVar('--meu-token', '#fallback')` no momento da criação (getter ou dentro da função que cria o gráfico/camada; nunca numa constante de módulo, que congelaria a cor do primeiro tema). Para gráficos, prefira adicionar um getter em `chartColors`. O token precisa estar em `:root` (`cssVar` lê `<html>`) e em hex `#rrggbb` (`withAlpha` só entende esse formato); use o valor claro como fallback.
 4. Se a cor é exclusiva de uma tela, um token com o prefixo da tela (`--trn-…`) no CSS da tela também serve, com override escuro.
-5. Teste nos dois temas (`tests/theme.test.ts` cobre a lógica de preferência).
+5. Teste nos dois temas (`tests/theme.test.ts` cobre a lógica de preferência; `tests/theme-tokens.test.ts` aplica os tokens de `style.css` de cada tema e confere que as cores de gráficos e mapas vêm deles).
 
 ## Veja também
 

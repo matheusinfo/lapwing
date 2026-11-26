@@ -31,7 +31,7 @@
 | Tipo | Arquivos | Ambiente |
 |---|---|---|
 | Lógica pura | `geo`, `compare`, `history-filters`, `history-screen`, `insights-logic`, `training-screen`, `route-router`, `parse-fit`, `zip` | Node |
-| Lógica com DOM (`DOMParser`, `Blob`, storage) | `activity`, `gpx`, `parse-tcx`, `workout-structure`, `workout-export`, `strava`, `legacy-storage`, `theme`, `confirm` | jsdom |
+| Lógica com DOM (`DOMParser`, `Blob`, storage) | `activity`, `gpx`, `parse-tcx`, `workout-structure`, `workout-export`, `strava`, `legacy-storage`, `theme`, `theme-tokens`, `confirm` | jsdom |
 | Importação com banco simulado | `strava-archive` (CSV, tipos, datas, `sniffFormat`, `importStravaArchive`, `importActivityFiles`) | jsdom |
 | Lógica com banco simulado | `backup`, `gear` | Node |
 | Telas montadas | `activity-screen`, `compare-screen`, `gear-screen`, `history-filters-screen`, `insights-screen`, `backup-section`, `strava-section` | jsdom |
@@ -91,7 +91,7 @@ const { setLang } = await import('../src/i18n');
 
 ### Tema e storage
 
-`theme.test.ts` substitui `matchMedia` (`vi.stubGlobal`) e usa `vi.resetModules()` para reimportar `src/ui/theme.ts` com outro estado inicial. `legacy-storage.test.ts` chama `migrateLegacyKeys(storage)` diretamente.
+`theme.test.ts` substitui `matchMedia` (`vi.stubGlobal`) e usa `vi.resetModules()` para reimportar `src/ui/theme.ts` com outro estado inicial. `theme-tokens.test.ts` lê os blocos `:root` (claro e escuro) de `src/style.css`, aplica os tokens em `<html>` (o jsdom não carrega a folha) e confere `chartColors`, `RAMPS` e as cores do editor de rotas (com `map/base` simulado), inclusive com um valor único por token para pegar nomes errados. `legacy-storage.test.ts` chama `migrateLegacyKeys(storage)` diretamente.
 
 ### Importação de arquivos
 

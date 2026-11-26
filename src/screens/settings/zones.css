@@ -94,12 +94,12 @@
   height: 10px;
   border-radius: 3px;
 }
-/* Same colours as the zone charts (chartColors.zones in src/ui/chart-theme.ts). */
-.zn-z1 { background: #74c0fc; }
-.zn-z2 { background: #69db7c; }
-.zn-z3 { background: #ffd43b; }
-.zn-z4 { background: #ffa94d; }
-.zn-z5 { background: #ff6b6b; }
+/* Same tokens as the zone charts (chartColors.zones in src/ui/chart-theme.ts). */
+.zn-z1 { background: var(--zone-1); }
+.zn-z2 { background: var(--zone-2); }
+.zn-z3 { background: var(--zone-3); }
+.zn-z4 { background: var(--zone-4); }
+.zn-z5 { background: var(--zone-5); }
 .zn-range {
   display: flex;
   align-items: center;

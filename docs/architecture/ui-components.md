@@ -70,13 +70,13 @@ showToast(message: string, kind: 'info' | 'warn' | 'error' = 'info'): void
 
 - Escreve em `#toast` (de `index.html`) via `textContent`, define `data-kind` e adiciona `.visible`.
 - Some após 4 s; uma nova chamada reinicia o temporizador (um toast por vez).
-- Cores: `--toast-bg` (info), `--toast-warn` (warn), `--bad-fill` (error). `role="status"` anuncia para leitores de tela.
+- Cores: `--toast-bg` (info), `--toast-warn` (warn), `--bad-fill` (error), texto em `--toast-ink`. `role="status"` anuncia para leitores de tela.
 
 ## Tema dos gráficos (`src/ui/chart-theme.ts`)
 
 - Importe `Chart` **daqui**, não de `chart.js`: o módulo registra todos os tipos (`registerables`) e aplica padrões.
 - Padrões: fonte de sistema 12 px, `maintainAspectRatio: false`, `animation: false`, tooltip/interação `mode: 'index'` sem `intersect`, legenda com `boxWidth` 12.
-- `chartColors`: getters `accent`, `pace`, `hr`, `ele`, `cad`, `power`, `grid`, `muted`, `accentHover`, `surface` (lidos dos tokens) e `zones` (5 cores fixas, frio → quente).
+- `chartColors`: getters `accent`, `pace`, `hr`, `ele`, `cad`, `power`, `grid`, `muted`, `accentHover`, `surface`, `planned` e `zones` (5 cores, frio → quente, de `--zone-1` … `--zone-5`), todos lidos dos tokens.
 - Sempre `chart.destroy()` no cleanup.
 
 ## Mapa base (`src/map/base.ts`)
