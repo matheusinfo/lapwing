@@ -290,6 +290,7 @@ a {
 
 .nav-theme {
   display: grid;
+  flex: none;
   place-items: center;
   width: 36px;
   height: 36px;
@@ -320,6 +321,7 @@ a {
   stroke-linejoin: round;
 }
 .nav-lang {
+  flex: none;
   margin-top: 0;
 }
 
