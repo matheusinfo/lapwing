@@ -91,6 +91,10 @@ export function setManualDone(w: PlannedWorkout, done: boolean): PlannedWorkout 
   return next;
 }
 
+/** Whether automatic matching may give this workout a run of its day. */
+export const canMatchAutomatically = (w: Pick<PlannedWorkout, 'kind' | 'unlinked' | 'status'>) =>
+  !w.unlinked && w.status !== 'skipped' && MATCHABLE_KINDS.has(w.kind);
+
 /** Whether a run can be linked to this workout by hand (rest days can't hold a run). */
 export const canHoldRun = (w: Pick<PlannedWorkout, 'kind'>) => w.kind !== 'rest';
 
@@ -155,8 +159,7 @@ export function matchWorkouts(
   const candidatesByDate = new Map<string, PlannedWorkout[]>();
   for (const w of workouts) {
     // A manual link to a run that was deleted falls back to automatic matching.
-    if (matched.has(w.id) || w.unlinked || w.status === 'skipped') continue;
-    if (!MATCHABLE_KINDS.has(w.kind)) continue;
+    if (matched.has(w.id) || !canMatchAutomatically(w)) continue;
     candidatesByDate.set(w.date, [...(candidatesByDate.get(w.date) ?? []), w]);
   }
 

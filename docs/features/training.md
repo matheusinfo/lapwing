@@ -66,7 +66,7 @@ Perdeu alguns dias, ou precisa trocar um treino de dia? Há dois jeitos rápidos
 - Só se arrastam treinos **sem nada registrado**: sem corrida ligada (à mão ou automática), sem **Marcar como feito** e não pulados. Assim uma corrida nunca fica para trás no dia antigo. Para trocar a corrida de treino, arraste a corrida (veja [Acompanhar a semana](#4-acompanhar-a-semana)).
 - A **Prova** não se arrasta: a data dela muda editando o treino (e a **Data da prova** em **Editar plano**).
 - Dias de descanso também se arrastam.
-- Soltar no dia, mesmo em cima de outro treino, só muda a data: nada é ligado. Se no novo dia houver uma corrida sem treino, ela passa a contar para ele automaticamente, como em qualquer treino daquele dia.
+- Soltar no dia, mesmo em cima de outro treino, só muda a data do treino arrastado (ele não recebe a corrida de ninguém). Se no novo dia houver uma corrida sem treino, ela passa a contar para ele automaticamente, como em qualquer treino daquele dia. Já uma corrida que conta para outro treino daquele dia fica com ele: o app a liga a esse treino (como em **Corrida vinculada**), para que o treino que chegou não a tome.
 
 **Mover treinos** (botão ao lado de **Concluir plano**; no celular, o ícone de seta) passa todos os treinos que faltam, a partir de uma data, alguns dias para frente:
 
@@ -85,6 +85,7 @@ As regras de **Mover treinos**:
 - Nenhum treino cai no dia da prova nem passa dele. Os que cairiam aparecem em **Chegariam ao dia da prova**, com a escolha do passo 3.
 - Começando antes da prova, só mudam os treinos até a véspera; treinos depois da prova (se houver) ficam com ela. Começando depois da prova, os treinos não voltam para o dia dela nem para antes.
 - Dias de descanso mudam junto com os outros, para manter o ritmo da semana.
+- Uma corrida que já conta para um treino continua com ele, mesmo que um treino que mudou de dia tenha a meta mais parecida com ela: o app liga essa corrida ao treino dela (como em **Corrida vinculada**).
 - Treinos de dias que já passaram mudam também (é assim que se recuperam dias perdidos). Com um número negativo, um treino pode cair num dia que já passou e virar **Não feito**: confira a prévia.
 
 Depois de arrastar ou mover, aparece **Desfazer** na parte de baixo da tela, por alguns segundos ou até a próxima alteração: ele volta tudo como estava, inclusive os treinos tirados do plano.

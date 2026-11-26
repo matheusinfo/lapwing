@@ -14,7 +14,7 @@ import { openExportDialog, openGeneratorDialog, openImportDialog, openPlanDialog
 import { t } from './i18n';
 import { activitiesForPlan, linkRunTo, matchWorkouts, setManualDone } from './matching';
 import { computeProgress } from './progress';
-import { isMovable, moveWorkout } from './shift';
+import { planMove } from './shift';
 import { openShiftDialog } from './shift-dialog';
 import { easyPaceOf } from './structure';
 import type { PlannedWorkout, TrainingPlan } from './types';
@@ -379,10 +379,10 @@ export const mount: ScreenMount = (root) => {
     const plan = activePlan();
     if (isCompleted(plan)) return;
     // Checked again on current data: a run may have been matched meanwhile.
-    const r = planResults(plan).find((x) => x.workout.id === workoutId);
-    if (!r || r.workout.date === date || !isMovable(r)) return;
-    await putMany('workouts', [moveWorkout(r.workout, date)]);
-    showUndo(t('workoutMoved', { workout: workoutTitle(r.workout), date: shortDate(date) }), [r.workout]);
+    const write = planMove(planResults(plan), workoutId, date);
+    if (!write) return;
+    await putMany('workouts', write.put);
+    showUndo(t('workoutMoved', { workout: workoutTitle(write.before[0]), date: shortDate(date) }), write.before);
   }
 
   page.addEventListener('dragstart', (e) => {

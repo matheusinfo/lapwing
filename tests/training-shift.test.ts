@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Activity } from '../src/data/types';
 import { matchWorkouts } from '../src/screens/training/matching';
-import { applyShift, DEFAULT_UNFIT, isMovable, moveWorkout, planShift, raceDayOf, type ShiftItem } from '../src/screens/training/shift';
+import { applyShift, DEFAULT_UNFIT, isMovable, moveWorkout, planMove, planShift, raceDayOf, type ShiftItem } from '../src/screens/training/shift';
 import type { PlannedWorkout, TrainingPlan } from '../src/screens/training/types';
 
 const wo = (id: string, date: string, kind: PlannedWorkout['kind'], extra: Partial<PlannedWorkout> = {}): PlannedWorkout => ({
@@ -187,6 +187,58 @@ describe('applyShift', () => {
     applyShift(shift, 'skip');
     expect(week[1].date).toBe('2026-11-17');
     expect(week[5].status).toBeUndefined();
+  });
+});
+
+describe('runs already counted stay with their workout', () => {
+  // Missed Monday's tempo (6 km); ran Wednesday's easy run (5 km) with a 6 km run.
+  const ws = [wo('tempo', '2026-11-16', 'tempo'), wo('rest', '2026-11-17', 'rest'), wo('easy', '2026-11-18', 'easy', { distance: 5000 })];
+  const wedRun = run('wed-run', '2026-11-18', 6);
+  /** Who gets each run after saving the write. */
+  const owners = (write: { put: PlannedWorkout[] }) => {
+    const after = ws.map((w) => write.put.find((p) => p.id === w.id) ?? w);
+    const match = matchWorkouts(after, [wedRun], '2026-11-26');
+    return { run: match.byActivity.get('wed-run'), statuses: after.map((w) => match.byWorkout.get(w.id)!.status) };
+  };
+
+  it('would lose the run to a closer workout moved onto its day without a pin', () => {
+    // The automatic match gives a day's run to the closest target: here the tempo.
+    const moved = ws.map((w) => (w.id === 'tempo' ? moveWorkout(w, '2026-11-18') : w));
+    expect(matchWorkouts(moved, [wedRun], '2026-11-26').byActivity.get('wed-run')).toBe('tempo');
+  });
+
+  it('links it by hand when a shift lands on its day, and undo unlinks it', () => {
+    const shift = planShift(itemsOf(ws, [wedRun]), {}, '2026-11-16', 2);
+    expect(shift.moves.map((m) => [m.workout.id, m.to])).toEqual([
+      ['tempo', '2026-11-18'],
+      ['rest', '2026-11-19'],
+    ]);
+    expect(shift.fixed.map((w) => w.id)).toEqual(['easy']);
+    expect(shift.pins).toEqual([{ workout: ws[2], activityId: 'wed-run' }]);
+    const write = applyShift(shift, DEFAULT_UNFIT);
+    expect(write.put.find((w) => w.id === 'easy')!.linkedActivityId).toBe('wed-run');
+    expect(write.before).toContain(ws[2]);
+    expect(owners(write)).toEqual({ run: 'easy', statuses: ['missed', 'rest', 'done'] });
+  });
+
+  it('does the same when a workout is dragged onto its day', () => {
+    const items = itemsOf(ws, [wedRun]);
+    const write = planMove(items, 'tempo', '2026-11-18')!;
+    expect(write.put.map((w) => [w.id, w.date, w.linkedActivityId])).toEqual([
+      ['tempo', '2026-11-18', undefined],
+      ['easy', '2026-11-18', 'wed-run'],
+    ]);
+    expect(write.before).toEqual([ws[0], ws[2]]);
+    expect(owners(write).run).toBe('easy');
+    // A rest day can't take a run: nothing to pin.
+    expect(planMove(items, 'rest', '2026-11-18')!.put.map((w) => w.id)).toEqual(['rest']);
+  });
+
+  it('only moves what can move, to another day', () => {
+    const items = itemsOf(ws, [wedRun]);
+    expect(planMove(items, 'easy', '2026-11-19')).toBeNull(); // Has a run.
+    expect(planMove(items, 'tempo', '2026-11-16')).toBeNull(); // Same day.
+    expect(planMove(items, 'nope', '2026-11-19')).toBeNull();
   });
 });
 
