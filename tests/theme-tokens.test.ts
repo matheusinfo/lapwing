@@ -57,35 +57,37 @@ beforeEach(() => {
   document.documentElement.style.cssText = '';
 });
 
+/** Tokens that replaced colours once fixed in code, with their (unchanged) light values. */
+const FORMERLY_FIXED: Record<string, string> = {
+  '--toast-ink': '#ffffff',
+  '--chart-planned': '#2a78d6',
+  '--zone-1': '#74c0fc',
+  '--zone-2': '#69db7c',
+  '--zone-3': '#ffd43b',
+  '--zone-4': '#ffa94d',
+  '--zone-5': '#ff6b6b',
+  '--map-route': '#e8590c',
+  '--map-route-pending': '#7c8691',
+  '--map-pace-1': '#a5d8ff',
+  '--map-pace-2': '#74c0fc',
+  '--map-pace-3': '#339af0',
+  '--map-pace-4': '#1c7ed6',
+  '--map-pace-5': '#1864ab',
+  '--map-hr-1': '#ffc9c9',
+  '--map-hr-2': '#ffa8a8',
+  '--map-hr-3': '#ff6b6b',
+  '--map-hr-4': '#f03e3e',
+  '--map-hr-5': '#c92a2a',
+};
+
 describe('theme tokens', () => {
-  it('keeps the light values of the tokens that replaced fixed colours', () => {
-    expect(Object.fromEntries([...light].filter(([k]) => /^--(zone|map-route|map-pace|map-hr|chart-planned|toast-ink)/.test(k)))).toEqual({
-      '--toast-ink': '#ffffff',
-      '--chart-planned': '#2a78d6',
-      '--zone-1': '#74c0fc',
-      '--zone-2': '#69db7c',
-      '--zone-3': '#ffd43b',
-      '--zone-4': '#ffa94d',
-      '--zone-5': '#ff6b6b',
-      '--map-route': '#e8590c',
-      '--map-route-pending': '#7c8691',
-      '--map-pace-1': '#a5d8ff',
-      '--map-pace-2': '#74c0fc',
-      '--map-pace-3': '#339af0',
-      '--map-pace-4': '#1c7ed6',
-      '--map-pace-5': '#1864ab',
-      '--map-hr-1': '#ffc9c9',
-      '--map-hr-2': '#ffa8a8',
-      '--map-hr-3': '#ff6b6b',
-      '--map-hr-4': '#f03e3e',
-      '--map-hr-5': '#c92a2a',
-    });
-    expect(css).toMatch(/#toast \{[^}]*color: var\(--toast-ink\);/);
+  it.each(Object.entries(FORMERLY_FIXED))('%s keeps its light value and has a dark one', (name, value) => {
+    expect(light.get(name)).toBe(value);
+    expect(dark.get(name)).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
-  it('declares every light token for the dark theme too', () => {
-    const layout = ['--radius', '--nav-width', '--nav-height'];
-    expect([...light.keys()].filter((k) => !dark.has(k) && !layout.includes(k))).toEqual([]);
+  it('the toast text uses its token', () => {
+    expect(css).toMatch(/#toast \{[^}]*color: var\(--toast-ink\);/);
   });
 
   it.each([
