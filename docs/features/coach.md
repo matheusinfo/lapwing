@@ -58,7 +58,7 @@ Ligou a rota ao treino da prova (ou a outro treino) em **Treinos**? Então basta
 
 ## Privacidade
 
-Cada pergunta envia ao **Claude (Anthropic)**, pelo servidor do treinador do próprio site, o resumo dos seus treinos, a conversa e o resultado das consultas (nomes, datas, distâncias, paces, FC e anotações das corridas consultadas, e os nomes, distâncias e altimetria das rotas consultadas). Nada disso é enviado enquanto você não usa o Treinador. Ver [Privacidade](../privacy.md).
+Cada pergunta envia ao **Claude (Anthropic)**, pelo servidor do treinador do próprio site, o resumo dos seus treinos (inclusive o nome e a distância das rotas ligadas aos treinos do plano), a conversa e o resultado das consultas (nomes, datas, distâncias, paces, FC e anotações das corridas consultadas, e os nomes, distâncias e altimetria das rotas consultadas). Nada disso é enviado enquanto você não usa o Treinador. Ver [Privacidade](../privacy.md).
 
 ## Para quem publica o app
 
