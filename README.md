@@ -54,6 +54,8 @@ If someone has already published Lapwing on a website, just open the address in 
 2. **Analysis**: drag your run files (GPX, FIT or TCX) in to see your reports. Use Strava? Request your account archive at **Settings → My Account → Download or delete your account** and drop in the whole `.zip`, without unzipping it: your entire history comes in at once, and no subscription is needed.
 3. **Settings**: pick a theme and make your first backup.
 
+**Install it** on your phone or computer (Chrome: *Install app*; iPhone: *Share → Add to Home Screen*). It opens on Today, works offline (except maps and path-finding), and on Android you can share a .fit/.gpx from another app straight to Lapwing. See [Install the app](docs/getting-started/install-app.md) (in Portuguese).
+
 The full walkthrough is in [First steps](docs/getting-started/first-steps.md) (in Portuguese).
 
 ### I want to run it on my computer

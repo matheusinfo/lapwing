@@ -33,6 +33,7 @@ docs/
 │   ├── README.md                      — índice do ramo
 │   ├── install-and-run.md             — instalar o Node, rodar, gerar e publicar o app
 │   ├── docker.md                      — subir com Docker/Compose: porta, subpasta, HTTPS e atualização
+│   ├── install-app.md                 — instalar o app (Android, iPhone, computador), uso offline, compartilhar arquivos e atualizações
 │   └── first-steps.md                 — roteiro de 10 minutos pelo app
 │
 ├── features/                          — guia de cada tela (linguagem simples)
@@ -56,7 +57,7 @@ docs/
 │
 ├── architecture/                      — como o código funciona por dentro
 │   ├── README.md                      — índice do ramo
-│   ├── overview.md                    — shell, roteador, telas e árvore de src/
+│   ├── overview.md                    — shell, roteador, telas, service worker e árvore de src/
 │   ├── data-model.md                  — stores do IndexedDB, tipos e unidades
 │   ├── storage-and-migration.md       — chaves de armazenamento e migrações (Route Maker → Lapwing, rascunho → rotas salvas)
 │   ├── routing-engine.md              — editor de rotas: estado, fila do BRouter e encaixe
@@ -87,6 +88,7 @@ docs/
 | Entender o que é o app | [overview.md](overview.md) |
 | Rodar no seu computador | [getting-started/install-and-run.md](getting-started/install-and-run.md) |
 | Subir num servidor com Docker | [getting-started/docker.md](getting-started/docker.md) |
+| Instalar no celular ou usar offline | [getting-started/install-app.md](getting-started/install-app.md) |
 | Aprender a usar | [getting-started/first-steps.md](getting-started/first-steps.md), depois [features/](features/README.md) |
 | Saber onde ficam seus dados | [privacy.md](privacy.md) |
 | Mexer no código | [development/](development/README.md) e [architecture/](architecture/README.md) |

@@ -9,11 +9,13 @@
 getting-started/
 ├── install-and-run.md   — instalar o Node, rodar em casa, gerar e publicar o app
 ├── docker.md            — subir com Docker/Compose, sem instalar o Node
+├── install-app.md       — instalar o app no celular/computador, offline, compartilhar arquivos, atualizações
 └── first-steps.md       — roteiro de 10 minutos pelas telas principais
 ```
 
 - [Instalar e rodar](install-and-run.md): para quem vai abrir o app no próprio computador ou publicar num site.
 - [Rodar com Docker](docker.md): para quem quer subir o app num servidor (ou no computador) sem instalar o Node.
+- [Instalar o app](install-app.md): para quem quer o Lapwing como app no celular ou no computador, funcionando sem internet.
 - [Primeiros passos](first-steps.md): para quem já está com o app aberto e quer aprender a usar.
 
 ## Veja também
