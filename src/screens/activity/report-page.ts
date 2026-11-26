@@ -348,9 +348,17 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
     return defs;
   }
 
+  /**
+   * Saves only the edited fields on top of the stored run, so changes made
+   * elsewhere (another tab, the shoes screen, sync) since the page loaded are kept.
+   */
   async function save(patch: Partial<Activity>) {
     if (!report) return;
-    report.activity = { ...report.activity, ...patch };
+    const stored = await getActivity(report.activity.id);
+    if (disposed || !report) return;
+    // Deleted elsewhere: don't bring it back.
+    if (!stored) return;
+    report.activity = { ...stored, ...patch };
     await saveActivity(report.activity);
     showToast(tr('saved'));
   }
@@ -500,6 +508,16 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
     });
   }
 
+  /** The run changed elsewhere (e.g. its shoe): keep the editable fields current and rebuild the shoe field. */
+  async function reloadActivity() {
+    if (!report) return;
+    const stored = await getActivity(report.activity.id);
+    if (disposed || !report || !stored) return;
+    report.activity = stored;
+    const field = page.querySelector('.act-shoe');
+    if (field) field.outerHTML = shoeFieldHtml(report.activity);
+  }
+
   /** Shoes changed (here or in another tab): only the shoe field is rebuilt, not the map and charts. */
   async function reloadShoes() {
     const list = await loadShoes();
@@ -530,6 +548,7 @@ export function mountReportPage(root: HTMLElement, id: string): () => void {
     }),
     onDataChange((store) => {
       if (store === 'shoes') void reloadShoes();
+      else if (store === 'activities') void reloadActivity();
     }),
   );
   void load();

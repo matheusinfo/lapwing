@@ -23,6 +23,7 @@ vi.mock('../src/data/db', () => ({
   },
   saveActivity: async (a: Activity) => {
     mem.saved.push(structuredClone(a));
+    mem.activity = structuredClone(a);
   },
   deleteActivity: async () => {},
   onDataChange: (fn: (store: string) => void) => {
@@ -140,6 +141,40 @@ describe('report shoe picker', () => {
     await flush();
     expect([...picker()!.options].map((o) => o.textContent)).toContain('New pair');
     expect(root.querySelector('.act-notes textarea')).toBe(notes); // The rest of the report stays.
+  });
+
+  it('saves an edit on top of changes made elsewhere, and follows them', async () => {
+    mem.activity = activity({ shoeId: 's1' });
+    mem.shoes = [shoe('s1')];
+    unmount = mountReportPage(root, 'a1');
+    await flush();
+
+    // Another tab removes the shoe from the run; this page hasn't heard yet.
+    mem.activity = activity();
+    const rpe = root.querySelector<HTMLSelectElement>('select[name="rpe"]')!;
+    rpe.value = '7';
+    rpe.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(mem.saved.at(-1)!.rpe).toBe(7);
+    expect(mem.saved.at(-1)!.shoeId).toBeUndefined();
+
+    // A change notification updates the picker.
+    mem.activity = { ...mem.activity!, shoeId: 's1' };
+    mem.listeners.forEach((fn) => fn('activities'));
+    await flush();
+    expect(picker()!.value).toBe('s1');
+  });
+
+  it('does not bring back a run deleted elsewhere', async () => {
+    mem.activity = activity();
+    unmount = mountReportPage(root, 'a1');
+    await flush();
+    mem.activity = undefined;
+    const rpe = root.querySelector<HTMLSelectElement>('select[name="rpe"]')!;
+    rpe.value = '5';
+    rpe.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(mem.saved).toEqual([]);
   });
 
   it('is only for runs and trail runs, and links to the shoes screen when there are none', async () => {
