@@ -11,7 +11,7 @@
 |---|---|
 | IndexedDB `lapwing` | Atividades, trilhas, planos, treinos, configurações, tênis, metas, rotas salvas ([data-model.md](data-model.md)) |
 | `localStorage` (`lapwing:*`) | Preferências e qual rota está aberta no editor |
-| `sessionStorage` (`lapwing:*`) | Estado temporário do OAuth do Strava |
+| `sessionStorage` (`lapwing:*`) | Estado temporário do OAuth do Strava, recarga por chunk ausente, rotas com roteamento em segundo plano |
 | `BroadcastChannel('lapwing-db')` | Só mensagens (nome da store alterada), nada persistido |
 | Cache Storage (`lapwing-precache:*`, `lapwing-meta:*`, `lapwing-shared:*`) | Cópia offline do app, controle do service worker e arquivos compartilhados à espera da importação ([overview.md](overview.md#caches-cache-storage)); nunca dados do usuário nem respostas de rede |
 | Memória | Cache de rotas do BRouter (`router.ts`), cache de melhores esforços (`history/efforts.ts`) |
@@ -42,6 +42,7 @@ O editor só abre uma rota salva que respeita `segments.length === waypoints.len
 | `lapwing:strava-state` | `src/data/strava.ts` | 16 bytes aleatórios em hex (`state` do OAuth) | De `startAuthorization()` até `captureStravaRedirect()` |
 | `lapwing:strava-pending` | `src/data/strava.ts` | JSON `PendingAuth`: `{ code, scope }` ou `{ error: 'denied' \| 'state' }` | Até `takePendingAuth()` na tela de configurações |
 | `lapwing:chunk-reload` | `src/pwa/index.ts` | Hora (epoch ms) da última recarga por chunk ausente (`vite:preloadError`) | Evita recarregar mais de uma vez por minuto |
+| `lapwing:route-jobs` | `src/screens/routes/background.ts` | JSON: ids das rotas deixadas no meio do roteamento cujo caminho ainda está sendo buscado em segundo plano ([routing-engine.md](routing-engine.md#rota-deixada-no-meio-do-roteamento)) | Até o trabalho terminar ou a rota ser aberta; uma recarga retoma os que sobraram |
 
 ## Regras para novas chaves
 

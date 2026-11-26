@@ -13,6 +13,7 @@ import { setupToolbar, updateToolbar } from './toolbar';
 import { createProfilePanel } from './profile-panel';
 import { createLibrary } from './library';
 import { OpenRoute, type RouteContent } from './session';
+import { cancelFinishing, finishRouting, needsRouting, resumeFinishing } from './background';
 import { showToast } from '../../ui/toast';
 import { confirmDialog } from '../../ui/confirm';
 import { onDataChange } from '../../data/db';
@@ -239,15 +240,22 @@ export const mount: ScreenMount = (root) => {
     saveTimer = window.setTimeout(saveNow, SAVE_DELAY_MS);
   }
 
-  /** Lets the current route go: its last edits are saved (or an empty one is removed). */
+  /**
+   * Lets the current route go: its last edits are saved (or an empty one is
+   * removed), and paths still being found are finished in the background,
+   * into its record (see background.ts).
+   */
   function leaveCurrent(): void {
     window.clearTimeout(saveTimer);
     saveTimer = undefined;
     if (!loaded) return;
-    open.leave(content()).catch((err) => {
+    const left = open;
+    const last = content();
+    const saved = left.leave(last).catch((err) => {
       console.warn('Could not save the route:', err);
       showToast(t('routeSaveError'), 'error');
     });
+    if (needsRouting(last.segments)) void finishRouting(left.id, saved.then(() => left.settled()));
   }
 
   function fitTo(track: Coord[]): void {
@@ -257,6 +265,8 @@ export const mount: ScreenMount = (root) => {
 
   /** Puts a stored route in the editor (undo history starts over). */
   function show(route: SavedRoute, fit: boolean): void {
+    // The editor routes what is still pending itself.
+    cancelFinishing(route.id);
     open = OpenRoute.from(route);
     nameInput.value = route.name;
     state.load(route.waypoints, route.segments);
@@ -429,9 +439,12 @@ export const mount: ScreenMount = (root) => {
     library.toggle(false);
   });
 
-  // Leaving the screen (or a theme change, which rebuilds it) saves a pending edit right away.
+  // Leaving the screen (or a theme change, which rebuilds it) saves a pending edit right away,
+  // and paths still being found are finished in the background.
   cleanups.push(() => {
     if (saveTimer !== undefined) saveNow();
+    routing.cancel();
+    if (loaded && open.saved && needsRouting(state.segments)) void finishRouting(open.id, open.settled());
   });
   window.addEventListener('pagehide', () => {
     if (saveTimer !== undefined) saveNow();
@@ -469,6 +482,8 @@ export const mount: ScreenMount = (root) => {
     // Draws what is in the editor (a switch made before the map was ready couldn't).
     state.emit();
     writeUrl();
+    // Routes left while routing when the page was reloaded.
+    resumeFinishing(open.id);
   });
   refreshPanel();
 

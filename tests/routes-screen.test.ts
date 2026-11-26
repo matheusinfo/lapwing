@@ -59,7 +59,15 @@ vi.mock('../src/screens/routes/route/router', () => ({
   RoutingQueue: class {
     busy = false;
     sync() {}
+    cancel() {}
   },
+}));
+// Routing in the background has its own tests (routes-background.test.ts): here, only when it starts.
+vi.mock('../src/screens/routes/background', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/screens/routes/background')>()),
+  finishRouting: vi.fn(async () => false),
+  cancelFinishing: vi.fn(),
+  resumeFinishing: vi.fn(),
 }));
 vi.mock('../src/screens/routes/profile-panel', () => ({
   createProfilePanel: () => ({ update() {}, destroy() {} }),
@@ -69,6 +77,7 @@ vi.mock('../src/ui/toast', () => ({ showToast: vi.fn() }));
 const { mount } = await import('../src/screens/routes');
 const { buildRoute } = await import('../src/data/routes');
 const { showToast } = await import('../src/ui/toast');
+const background = await import('../src/screens/routes/background');
 const { answerConfirm } = await import('./helpers/confirm');
 
 const A: LngLat = [-51.93, -23.42];
@@ -84,6 +93,8 @@ const seg = (from: LngLat, to: LngLat): Segment => ({
     [to[0], to[1], 560],
   ],
 });
+/** A segment still waiting for BRouter: a straight placeholder. */
+const pendingSeg = (from: LngLat, to: LngLat): Segment => ({ from, to, kind: 'routed', status: 'pending', coords: [from, to] });
 const stored = (id: string, name: string, updatedAt: number, waypoints: LngLat[] = [A, B]): SavedRoute =>
   buildRoute({
     id,
@@ -124,6 +135,9 @@ beforeEach(() => {
   mem.maps.length = 0;
   localStorage.clear();
   vi.mocked(showToast).mockClear();
+  vi.mocked(background.finishRouting).mockClear();
+  vi.mocked(background.cancelFinishing).mockClear();
+  vi.mocked(background.resumeFinishing).mockClear();
 });
 afterEach(() => {
   if (typeof unmount === 'function') unmount();
@@ -308,5 +322,77 @@ describe('routes screen: saved routes', () => {
     unmount = undefined;
     await vi.waitFor(() => expect(record('r1')!.waypoints).toEqual([A, B, C]));
     expect(mem.maps[0].remove).toHaveBeenCalled();
+  });
+});
+
+describe('routes screen: paths still being found when the route is left', () => {
+  /** Adds C to the open route, with its segment still waiting for its path. */
+  const drawPending = () =>
+    state().change(() => {
+      const last = state().waypoints[state().waypoints.length - 1];
+      state().segments.push(pendingSeg(last, C));
+      state().waypoints.push(C);
+    });
+
+  it('finishes them in the background once the route is saved, when a new route starts', async () => {
+    mem.routes.set('r1', stored('r1', 'Prova', 10) as never);
+    localStorage.setItem('lapwing:route-id', 'r1');
+    start();
+    await vi.waitFor(() => expect(nameInput().value).toBe('Prova'));
+    await vi.waitFor(() => expect(background.resumeFinishing).toHaveBeenCalledWith('r1'));
+    expect(background.cancelFinishing).toHaveBeenCalledWith('r1'); // Opened: the editor routes it.
+
+    drawPending();
+    document.querySelector<HTMLButtonElement>('#btn-new')!.click();
+    expect(background.finishRouting).toHaveBeenCalledTimes(1);
+    const [id, after] = vi.mocked(background.finishRouting).mock.calls[0];
+    expect(id).toBe('r1');
+    // The job starts after the left route's last edit has been written.
+    await after;
+    expect(record('r1')!.segments.map((s) => s.status)).toEqual(['ready', 'pending']);
+  });
+
+  it('finishes them when another route is opened, and only for the route left', async () => {
+    mem.routes.set('r1', stored('r1', 'Prova', 10) as never);
+    mem.routes.set('r2', stored('r2', 'Longão', 20, [A, C]) as never);
+    start('#/routes?id=r1');
+    await vi.waitFor(() => expect(nameInput().value).toBe('Prova'));
+    // An edit already saved, still routing.
+    drawPending();
+    await vi.waitFor(() => expect(record('r1')!.waypoints).toHaveLength(3));
+
+    history.replaceState(null, '', '#/routes?id=r2');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await vi.waitFor(() => expect(nameInput().value).toBe('Longão'));
+    expect(vi.mocked(background.finishRouting).mock.calls.map((c) => c[0])).toEqual(['r1']);
+    expect(background.cancelFinishing).toHaveBeenLastCalledWith('r2');
+  });
+
+  it('finishes them when the screen is left', async () => {
+    mem.routes.set('r1', stored('r1', 'Prova', 10) as never);
+    localStorage.setItem('lapwing:route-id', 'r1');
+    start();
+    await vi.waitFor(() => expect(nameInput().value).toBe('Prova'));
+    drawPending();
+    (unmount as () => void)();
+    unmount = undefined;
+    expect(background.finishRouting).toHaveBeenCalledTimes(1);
+    const [id, after] = vi.mocked(background.finishRouting).mock.calls[0];
+    expect(id).toBe('r1');
+    await after;
+    expect(record('r1')!.segments.map((s) => s.status)).toEqual(['ready', 'pending']);
+  });
+
+  it('does nothing in the background when every path is there', async () => {
+    mem.routes.set('r1', stored('r1', 'Prova', 10) as never);
+    localStorage.setItem('lapwing:route-id', 'r1');
+    start();
+    await vi.waitFor(() => expect(nameInput().value).toBe('Prova'));
+    draw(C);
+    document.querySelector<HTMLButtonElement>('#btn-new')!.click();
+    (unmount as () => void)();
+    unmount = undefined;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(background.finishRouting).not.toHaveBeenCalled();
   });
 });

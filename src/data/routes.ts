@@ -12,7 +12,7 @@
  * (`lapwing:route` + `lapwing:name`); `migrateLegacyDraft` turns it into a
  * saved route.
  */
-import { get, getAll, newId, put, remove } from './db';
+import { get, getAll, newId, put, remove, writeIfUnchanged } from './db';
 import type { SavedRoute, Segment } from './types';
 import { elevationGainLoss, trackDistance } from '../geo';
 import type { Coord, LngLat } from '../types';
@@ -100,6 +100,15 @@ export async function listRoutes(): Promise<SavedRoute[]> {
 export const getRoute = (id: string) => get<SavedRoute>(STORE, id);
 export const saveRoute = (route: SavedRoute) => put(STORE, route);
 export const deleteRoute = (id: string) => remove(STORE, id);
+
+/**
+ * Writes `next` only while the stored record is still exactly `expected`
+ * (both checked and written in one transaction, see `writeIfUnchanged`), so
+ * a change saved meanwhile (here, in another tab or by sync) is never
+ * overwritten and a deleted route never comes back. Returns whether it wrote.
+ */
+export const replaceRoute = (expected: SavedRoute, next: SavedRoute): Promise<boolean> =>
+  writeIfUnchanged(STORE, new Map([[expected.id, expected]]), [next]);
 
 /** Renames a saved route. Returns the new record, or undefined when it doesn't exist. */
 export async function renameRoute(id: string, name: string, now = Date.now()): Promise<SavedRoute | undefined> {

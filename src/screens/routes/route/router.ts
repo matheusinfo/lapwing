@@ -112,6 +112,12 @@ export class RoutingQueue {
     }
   }
 
+  /** Cancels every request (the editor is closing): no more updates or emits. */
+  cancel(): void {
+    for (const ctrl of this.inflight.values()) ctrl.abort();
+    this.inflight.clear();
+  }
+
   private start(seg: Segment): void {
     const ctrl = new AbortController();
     this.inflight.set(seg, ctrl);

@@ -3,7 +3,7 @@
 
 > **Árvore:** [docs](../README.md) › [architecture](README.md) › routing-engine
 > **Resumo:** Internos do editor de rotas: invariante do `RouteState`, tipos e status de segmento, `RoutingQueue`, BRouter `shortest`, `chooseGeometry`, snapping e histórico de undo compartilhado.
-> **Código:** `src/screens/routes/route/state.ts`, `src/screens/routes/route/router.ts`, `src/screens/routes/route/editor.ts`, `src/screens/routes/map.ts`, `src/screens/routes/index.ts`, `src/screens/routes/session.ts`, `src/screens/routes/library.ts`, `src/data/routes.ts`
+> **Código:** `src/screens/routes/route/state.ts`, `src/screens/routes/route/router.ts`, `src/screens/routes/route/editor.ts`, `src/screens/routes/map.ts`, `src/screens/routes/index.ts`, `src/screens/routes/session.ts`, `src/screens/routes/background.ts`, `src/screens/routes/library.ts`, `src/data/routes.ts`
 
 ## Peças
 
@@ -15,6 +15,7 @@
 | `map.ts` | `createRouteMap`, `setRouteData` | Mapa, camadas da rota, vista salva |
 | `index.ts` | `mount` | Liga tudo, abre/salva a rota na store `routes`, GPX abrir/exportar, link `?id=` |
 | `session.ts` | `OpenRoute` | A rota aberta e seu registro: quando gravar (nome ou 2+ pontos, só se mudou) e quando apagar ao sair |
+| `background.ts` | `finishRouting`, `cancelFinishing`, `resumeFinishing` | Termina o roteamento de uma rota deixada com caminhos pendentes e grava o resultado no registro dela ([abaixo](#rota-deixada-no-meio-do-roteamento)) |
 | `library.ts` | `createLibrary` | A lista **Minhas rotas** (abrir, renomear, excluir, nova) |
 
 Fluxo a cada mudança (registrado após `ready`):
@@ -78,6 +79,7 @@ Circuito (`isLoop()`): mais de 2 waypoints e o primeiro igual ao último. Mostra
   2. Inicia requisições para segmentos `routed` + `pending` sem requisição, até `MAX_CONCURRENT = 4`.
 - Ao concluir: aplica `chooseGeometry`, marca `ready` e, se usou o caminho roteado, chama `snapEnds`. Em erro (não abortado): `failed` + callback `onFailure` (toast `routeFailed`). No `finally`, `state.emit()` redesenha e libera vagas.
 - `busy` → `inflight.size > 0` (mostra `t('routing')` no painel).
+- `cancel()` aborta todas as requisições sem emitir nada (o editor está fechando).
 
 ### Requisição ao BRouter (`routeSegment`)
 
@@ -127,6 +129,29 @@ Só quando o caminho roteado é usado. Para cada ponta:
 - Abrir outra rota grava antes a atual (`OpenRoute.leave`). Mudanças na store vindas de outra aba ou aparelho (`onDataChange('routes')`) recarregam a rota aberta se ela não tem edições por gravar.
 - Segmentos restaurados com `status: 'pending'` são re-roteados no primeiro `sync()`.
 - A edição de rotas nunca depende de sucesso do roteamento: falha vira reta `failed`.
+
+### Rota deixada no meio do roteamento
+
+Trocar de rota (`state.load`) ou desmontar a tela (`routing.cancel()`) aborta as requisições da fila do editor, e a rota deixada fica gravada com a reta provisória (`pending`). Para ela não esperar ser aberta de novo (e então mudar `updatedAt` e subir na lista), `background.ts` termina o roteamento fora do editor:
+
+| Quando | Quem chama |
+|---|---|
+| Abrir outra rota, **Nova rota**, abrir GPX | `leaveCurrent()` em `index.ts`, se a rota deixada tem segmento `routed` + `pending` |
+| Sair da tela (inclusive troca de tema) | Cleanup do `mount`, se a rota aberta está salva e tem segmento pendente |
+| Recarregar a página no meio | `resumeFinishing(openId)` depois de abrir a primeira rota: retoma os ids guardados em `sessionStorage['lapwing:route-jobs']` (menos a rota aberta) |
+
+O trabalho (`finishRouting(id, after)`):
+
+1. Espera `after`: a gravação feita ao sair (`OpenRoute.leave`) e qualquer gravação anterior ainda em curso (`OpenRoute.settled()`).
+2. Lê o registro. Sem segmento pendente, inválido ou apagado: nada a fazer.
+3. Roteia uma cópia com um `RouteState` e um `RoutingQueue` próprios, como o editor (`chooseGeometry`, snapping, até 4 requisições, `sync()` a cada emit). As requisições abortadas na troca são feitas de novo.
+4. Falha do BRouter: silenciosa (sem toast; ninguém está olhando a rota) e o segmento **volta a `pending`** (não grava `failed`), para ser tentado de novo quando a rota for aberta. Se nenhum segmento achou caminho, não grava nada.
+5. Grava com `replaceRoute(atual, novo)` (`writeIfUnchanged` numa transação) só se `waypoints` e `segments` do registro ainda são os que foram roteados. Uma edição feita no meio-tempo (aqui, em outra aba, ou vinda da sincronização) ganha; um novo nome é mantido; uma rota apagada não volta. Até 3 tentativas se outra gravação cair entre a leitura e a escrita.
+6. Recalcula `distance` e `elevationGain` e usa `updatedAt + 1`: continua sendo a hora da edição (a lista não muda de ordem nem de data), mas outras abas veem uma versão nova (`checkOpenRoute` compara `updatedAt`).
+
+Uma recarga corta as requisições enquanto os scripts da página ainda rodam (durante o `pagehide`), e o trabalho falha como numa falha do BRouter. Por isso um trabalho que falhou só sai de `lapwing:route-jobs` 1 s depois (`FORGET_FAILED_MS`): um timer nunca roda numa página descarregada, então depois de uma recarga o id continua lá para a página nova retomar.
+
+Abrir a rota no editor (`show()`) chama `cancelFinishing(id)`: o editor roteia o que ainda estiver pendente. Os trabalhos pertencem à página (sobrevivem ao unmount da tela), não ao `mount`. Fechar a aba no meio perde o trabalho; a rota fica `pending` e é roteada quando for aberta (a gravação desse caso muda `updatedAt` como qualquer outra). Recarregar a página com a rota ainda aberta também não precisa de trabalho: ela é reaberta e roteada pelo editor.
 
 ## Veja também
 

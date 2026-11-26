@@ -27,6 +27,8 @@ export class OpenRoute {
   updatedAt = 0;
   private sig: string;
   private writing = 0;
+  /** The last write (or delete) sent to the store; earlier ones land before it. */
+  private lastWrite: Promise<unknown> = Promise.resolve();
 
   private constructor(
     readonly id: string,
@@ -59,6 +61,11 @@ export class OpenRoute {
     return this.writing > 0;
   }
 
+  /** Resolves once every write started so far has landed in the store (or failed). */
+  settled(): Promise<void> {
+    return this.lastWrite.then(() => undefined);
+  }
+
   /** Whether the content has edits not written yet (for a stored route). */
   isDirty(content: RouteContent): boolean {
     return signature(content) !== this.sig;
@@ -84,8 +91,10 @@ export class OpenRoute {
     this.writing++;
     // Right away, so a screen mounted meanwhile (e.g. a theme change) reopens this route.
     if (first) setOpenRouteId(this.id);
+    const write = saveRoute(record);
+    this.lastWrite = write.catch(() => undefined);
     try {
-      await saveRoute(record);
+      await write;
     } catch (err) {
       // Written again on the next save.
       if (this.sig === sig) {
@@ -108,7 +117,9 @@ export class OpenRoute {
   async leave(content: RouteContent, now = Date.now()): Promise<void> {
     if (this.stored && !routeQualifies(content.name, content.waypoints.length)) {
       this.stored = false;
-      await deleteRoute(this.id);
+      const removal = deleteRoute(this.id);
+      this.lastWrite = removal.catch(() => undefined);
+      await removal;
       return;
     }
     await this.save(content, now);
