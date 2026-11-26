@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sameRecord } from '../src/data/same-record';
 import type { Activity } from '../src/data/types';
 import type { PlannedWorkout, TrainingPlan } from '../src/screens/training/types';
 
@@ -34,7 +35,19 @@ vi.mock('../src/data/db', () => ({
     store[name] = store[name].filter((x) => !ids.includes(x.id));
     dataListeners.forEach((fn) => fn(name));
   },
-  put: async () => {},
+  writeIfUnchanged: async (name: string, expected: Map<string, unknown>, values: { id: string }[], ids: string[] = []) => {
+    const list = store[name] ?? [];
+    if (![...expected].every(([id, want]) => sameRecord(list.find((x) => x.id === id), want))) return false;
+    writes.push({ fn: 'writeIfUnchanged', puts: values.map((v) => v.id), removes: ids });
+    putInto(name, values);
+    store[name] = store[name].filter((x) => !ids.includes(x.id));
+    dataListeners.forEach((fn) => fn(name));
+    return true;
+  },
+  put: async (name: string, value: { id: string }) => {
+    putInto(name, [value]);
+    dataListeners.forEach((fn) => fn(name));
+  },
   remove: async () => {},
   newId: () => 'new',
   onDataChange: (fn: (s: string) => void) => {
@@ -80,6 +93,8 @@ const wo = (id: string, date: string, kind: PlannedWorkout['kind'], km?: number)
   id, planId: 'p', date, kind, title: '', ...(km ? { distance: km * 1000 } : {}),
 });
 const saved = (id: string) => store.workouts.find((w) => w.id === id) as PlannedWorkout | undefined;
+/** A change made elsewhere (another tab, a sync pull), written before this tab hears of it. */
+const editElsewhere = (id: string, change: Partial<PlannedWorkout>) => Object.assign(saved(id)!, change);
 
 // jsdom has no DragEvent/DataTransfer: plain events with a fake dataTransfer.
 function drag(type: string, target: Element): Event {
@@ -159,11 +174,11 @@ describe('drag a workout to another day', () => {
     await flush();
 
     expect(saved('easy-tue')!.date).toBe('2026-10-16');
-    expect(writes).toEqual([{ fn: 'putMany', puts: ['easy-tue'], removes: [] }]);
+    expect(writes).toEqual([{ fn: 'writeIfUnchanged', puts: ['easy-tue'], removes: [] }]);
     expect(day('2026-10-16').querySelector('[data-move="easy-tue"]')).not.toBeNull();
     expect(root.querySelector('.trn-page')!.classList.contains('trn-moving')).toBe(false);
     expect(undoBar().hidden).toBe(false);
-    expect(undoBar().textContent).toContain('“Easy run” moved to');
+    expect(undoBar().querySelector('span')!.textContent).toBe('“Easy run” moved to Oct 16.');
 
     undoBar().querySelector('button')!.click();
     await flush();
@@ -230,6 +245,81 @@ describe('drag a workout to another day', () => {
   });
 });
 
+describe('undo never overwrites a change made since', () => {
+  const dialog = () => root.querySelector<HTMLDialogElement>('.trn-dialog')!;
+  const undo = async () => {
+    undoBar().querySelector('button')!.click();
+    await flush();
+  };
+  const moveTue = async () => {
+    drag('dragstart', chip('easy-tue'));
+    drag('drop', day('2026-10-14'));
+    await flush();
+    expect(undoBar().hidden).toBe(false);
+  };
+
+  it('refuses when a moved workout changed before this tab heard of it', async () => {
+    await moveTue();
+    editElsewhere('easy-tue', { title: 'Edited in another tab' });
+    await undo();
+    expect(toasts.at(-1)).toBe('The workouts changed since then; can’t undo.');
+    expect(saved('easy-tue')).toMatchObject({ date: '2026-10-14', title: 'Edited in another tab' });
+    expect(writes).toHaveLength(1);
+    expect(undoBar().hidden).toBe(true);
+  });
+
+  it('hides the undo bar as soon as a moved workout changes elsewhere', async () => {
+    await moveTue();
+    editElsewhere('easy-tue', { title: 'Edited' });
+    await reload();
+    expect(undoBar().hidden).toBe(true);
+  });
+
+  it('keeps it when only other workouts change, and puts back only its own', async () => {
+    await moveTue();
+    editElsewhere('tempo-thu', { title: 'Edited' });
+    await reload();
+    expect(undoBar().hidden).toBe(false);
+    await undo();
+    expect(toasts.at(-1)).toBe('Change undone.');
+    expect(saved('easy-tue')!.date).toBe('2026-10-13');
+    expect(saved('tempo-thu')!.title).toBe('Edited');
+  });
+
+  it('does the same after shifting workouts, removed ones included', async () => {
+    root.querySelector<HTMLElement>('[data-action="shift-plan"]')!.click();
+    dialog().querySelector<HTMLInputElement>('[name="from"]')!.value = '2026-10-13';
+    const days = dialog().querySelector<HTMLInputElement>('[name="days"]')!;
+    days.value = '1';
+    days.dispatchEvent(new Event('input', { bubbles: true }));
+    const remove = dialog().querySelector<HTMLInputElement>('input[name="unfit"][value="remove"]')!;
+    remove.checked = true;
+    remove.dispatchEvent(new Event('change', { bubbles: true }));
+    dialog().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    await flush();
+    expect(saved('easy-sat')).toBeUndefined();
+    // Another device brings the removed workout back (sync).
+    store.workouts.push(wo('easy-sat', '2026-10-17', 'easy', 6));
+    await undo();
+    expect(toasts.at(-1)).toBe('The workouts changed since then; can’t undo.');
+    expect(saved('easy-sat')!.distance).toBe(6000);
+    expect(saved('tempo-thu')!.date).not.toBe('2026-10-15');
+  });
+
+  it('is not offered for a drag that a change made elsewhere would overwrite', async () => {
+    // The week still shows Tuesday's workout as it was.
+    editElsewhere('easy-tue', { title: 'Edited' });
+    drag('dragstart', chip('easy-tue'));
+    drag('drop', day('2026-10-14'));
+    await flush();
+    expect(writes).toEqual([]);
+    expect(saved('easy-tue')).toMatchObject({ date: '2026-10-13', title: 'Edited' });
+    expect(toasts.at(-1)).toContain('changed meanwhile');
+    expect(undoBar().hidden).toBe(true);
+  });
+});
+
 describe('shift workouts', () => {
   const dialog = () => root.querySelector<HTMLDialogElement>('.trn-dialog')!;
   const input = (name: string) => dialog().querySelector<HTMLInputElement>(`[name="${name}"]`)!;
@@ -265,7 +355,7 @@ describe('shift workouts', () => {
 
     await submit();
     expect(dialog().open).toBe(false);
-    expect(writes).toEqual([{ fn: 'putMany', puts: ['easy-tue', 'easy-sat'], removes: [] }]);
+    expect(writes).toEqual([{ fn: 'writeIfUnchanged', puts: ['easy-tue', 'easy-sat'], removes: [] }]);
     expect(saved('easy-tue')!.date).toBe('2026-10-15');
     expect(saved('easy-sat')).toMatchObject({ date: '2026-10-17', status: 'skipped' });
     expect(saved('tempo-thu')!.date).toBe('2026-10-15');
@@ -287,12 +377,68 @@ describe('shift workouts', () => {
     remove.dispatchEvent(new Event('change', { bubbles: true }));
     await submit();
     // Rest Monday is before the start; Tue→Wed, Thu→Fri; Saturday would land on race day.
-    expect(writes).toEqual([{ fn: 'putAndRemove', puts: ['easy-tue', 'tempo-thu'], removes: ['easy-sat'] }]);
+    expect(writes).toEqual([{ fn: 'writeIfUnchanged', puts: ['easy-tue', 'tempo-thu'], removes: ['easy-sat'] }]);
     expect(saved('easy-sat')).toBeUndefined();
 
     undoBar().querySelector('button')!.click();
     await flush();
     expect(saved('easy-sat')).toEqual(wo('easy-sat', '2026-10-17', 'easy', 5));
+  });
+
+  it('follows changes made elsewhere while it is open', async () => {
+    open();
+    setInputs('2026-10-13', '1');
+    const head = () => dialog().querySelector('.trn-shift-head')!.textContent;
+    expect(head()).toBe('Change day (2)');
+    // Nothing shown changed: the preview is left alone (focus, scroll).
+    const table = dialog().querySelector('.trn-shift-preview table');
+    dataListeners.forEach((fn) => fn('activities'));
+    await flush();
+    expect(dialog().querySelector('.trn-shift-preview table')).toBe(table);
+    // Another tab skips Thursday's tempo.
+    editElsewhere('tempo-thu', { status: 'skipped' });
+    await reload();
+    expect(head()).toBe('Change day (1)');
+    expect(dialog().querySelector('.trn-shift-fixed')!.textContent).toContain('1');
+    await submit();
+    expect(writes).toEqual([{ fn: 'writeIfUnchanged', puts: ['easy-tue', 'easy-sat'], removes: [] }]);
+    expect(saved('tempo-thu')).toMatchObject({ date: '2026-10-15', status: 'skipped' });
+  });
+
+  it('asks again when the workouts changed before saving', async () => {
+    open();
+    setInputs('2026-10-13', '1');
+    // Saved elsewhere, not heard of yet here: the preview still shows it moving.
+    editElsewhere('tempo-thu', { status: 'skipped' });
+    await submit();
+    expect(writes).toEqual([]);
+    expect(dialog().open).toBe(true);
+    expect(dialog().querySelector('.trn-form-error')!.textContent).toBe(
+      'The workouts changed meanwhile. Check the preview and click “Shift workouts” again.',
+    );
+    expect(dialog().querySelector('.trn-shift-head')!.textContent).toBe('Change day (1)');
+    await submit();
+    expect(writes).toEqual([{ fn: 'writeIfUnchanged', puts: ['easy-tue', 'easy-sat'], removes: [] }]);
+    expect(dialog().open).toBe(false);
+    expect(saved('tempo-thu')).toMatchObject({ date: '2026-10-15', status: 'skipped' });
+  });
+
+  it('saves the workouts as they are now when only what is not shown changed', async () => {
+    open();
+    setInputs('2026-10-13', '1');
+    editElsewhere('easy-tue', { description: 'Hills' });
+    await submit();
+    expect(dialog().open).toBe(false);
+    expect(saved('easy-tue')).toMatchObject({ date: '2026-10-14', description: 'Hills' });
+  });
+
+  it('closes when the plan is completed elsewhere', async () => {
+    open();
+    (store.plans[0] as TrainingPlan).completedAt = 1;
+    dataListeners.forEach((fn) => fn('plans'));
+    await flush();
+    expect(dialog().open).toBe(false);
+    expect(toasts.at(-1)).toBe('Plan “Half” was completed or deleted meanwhile.');
   });
 
   it('needs a whole number of days other than 0', () => {

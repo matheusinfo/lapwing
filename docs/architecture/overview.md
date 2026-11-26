@@ -93,7 +93,7 @@ Padrões usados nas telas:
 
 ## Notificações entre telas e abas
 
-`src/data/db.ts` emite um evento por store após cada escrita (`put`, `putMany`, `remove`, `putAndRemove`, `saveActivity`, `deleteActivity`, `bulkWrite`).
+`src/data/db.ts` emite um evento por store após cada escrita (`put`, `putMany`, `remove`, `putAndRemove`, `writeIfUnchanged` quando grava, `saveActivity`, `deleteActivity`, `bulkWrite`).
 
 - `onDataChange(fn: (store: StoreName) => void)` → retorna a função que cancela.
 - O evento vai aos listeners locais **e** para um `BroadcastChannel('lapwing-db')`, então outras abas abertas recebem o mesmo nome de store.

@@ -44,7 +44,8 @@
 |---|---|
 | `getAll<T>(store)`, `get<T>(store, id)` | Leitura genérica |
 | `put(store, value)`, `putMany(store, values)`, `remove(store, id)` | Escrita genérica + `notify(store)` |
-| `putAndRemove(store, values, ids)` | Grava uns registros e apaga outros da mesma store numa transação só (tudo ou nada); usado por **Mover treinos** |
+| `putAndRemove(store, values, ids)` | Grava uns registros e apaga outros da mesma store numa transação só (tudo ou nada) |
+| `writeIfUnchanged(store, expected, values, ids?)` | Como `putAndRemove`, mas só se os registros de `expected` (id → registro, ou `undefined` = não pode existir) continuam exatamente iguais (`sameRecord` de `data/same-record.ts`: comparação profunda, sem ordem de chaves, chave `undefined` = ausente); a leitura e a escrita são uma transação só. Devolve `false` sem gravar nada se algo mudou (outra aba, sincronização). Usado pelo arrastar de treinos, por **Mover treinos** e pelo **Desfazer** deles |
 | `listActivities()` | Todas as atividades, mais recentes primeiro |
 | `getActivity(id)`, `getTrack(id)` | `getTrack` devolve `[]` se não houver |
 | `saveActivity(activity, points?)` | Uma transação em `activities` (+ `tracks` se `points`) |

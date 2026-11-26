@@ -75,16 +75,18 @@ Perdeu alguns dias, ou precisa trocar um treino de dia? Há dois jeitos rápidos
 - A **Prova** não se arrasta: a data dela muda editando o treino (e a **Data da prova** em **Editar plano**).
 - Dias de descanso também se arrastam.
 - Soltar no dia, mesmo em cima de outro treino, só muda a data do treino arrastado (ele não recebe a corrida de ninguém). Se no novo dia houver uma corrida sem treino, ela passa a contar para ele automaticamente, como em qualquer treino daquele dia. Já uma corrida que conta para outro treino daquele dia fica com ele: o app a liga a esse treino (como em **Corrida vinculada**), para que o treino que chegou não a tome.
+- O dia da prova não limita o arrastar: dá para soltar um treino no dia da prova ou depois dele (quem impede isso é só **Mover treinos**, abaixo).
+- Se o treino acabou de mudar em outra aba ou pela [sincronização](settings/sync.md) e a tela ainda não mostrou a mudança, nada é gravado: aparece **O treino mudou enquanto isso…**; tente de novo.
 
 **Mover treinos** (botão ao lado de **Concluir plano**; no celular, o ícone de seta) passa todos os treinos que faltam, a partir de uma data, alguns dias para frente:
 
 1. Escolha **A partir de** (hoje, por padrão; para recuperar dias perdidos, escolha o primeiro dia perdido) e **Dias** (por exemplo `2`; um número negativo, como `-1`, traz os treinos para antes).
-2. Confira a prévia: cada treino que **muda de dia**, com a data atual e a nova; os que **chegariam ao dia da prova**, com o dia para onde iriam; e quantos **ficam onde estão**.
+2. Confira a prévia: cada treino que **muda de dia**, com a data atual e a nova; os que **chegariam ao dia da prova**, com o dia para onde iriam; e quantos **ficam onde estão**. A prévia acompanha o que muda enquanto ela está aberta (em outra aba ou pela sincronização); se o plano for concluído ou excluído nesse meio-tempo, a janela fecha.
 3. Escolha o que fazer com os que não cabem mais antes da prova:
    - **Marcar como pulados** (o padrão): ficam no dia deles como **Pulado**, e o plano mostra que eles não serão feitos. Dá para voltar atrás em **Situação**, editando o treino;
    - **Tirar do plano**: são apagados;
    - **Manter no dia deles, a fazer**: nada muda neles (o dia pode ficar com dois treinos).
-4. Clique em **Mover treinos**. Tudo é gravado de uma vez: ou muda tudo, ou nada.
+4. Clique em **Mover treinos**. Tudo é gravado de uma vez: ou muda tudo, ou nada. Antes de gravar, o app lê os treinos de novo: se algo mudou desde a prévia, nada é gravado, a prévia nova aparece com **Os treinos mudaram enquanto isso…** e você confere e clica em **Mover treinos** de novo.
 
 As regras de **Mover treinos**:
 
@@ -96,7 +98,7 @@ As regras de **Mover treinos**:
 - Uma corrida que já conta para um treino continua com ele, mesmo que um treino que mudou de dia tenha a meta mais parecida com ela: o app liga essa corrida ao treino dela (como em **Corrida vinculada**).
 - Treinos de dias que já passaram mudam também (é assim que se recuperam dias perdidos). Com um número negativo, um treino pode cair num dia que já passou e virar **Não feito**: confira a prévia.
 
-Depois de arrastar ou mover, aparece **Desfazer** na parte de baixo da tela, por alguns segundos ou até a próxima alteração: ele volta tudo como estava, inclusive os treinos tirados do plano.
+Depois de arrastar ou mover, aparece **Desfazer** na parte de baixo da tela, por alguns segundos ou até a próxima alteração: ele volta tudo como estava, inclusive os treinos tirados do plano. O **Desfazer** nunca apaga o que foi feito depois: ele só volta os treinos que continuam exatamente como o arrastar ou o **Mover treinos** os deixou. Se um deles mudou (nesta aba, em outra aba ou pela [sincronização](settings/sync.md)), o botão some; e se a mudança ainda não tinha chegado à tela, aparece **Os treinos mudaram desde então; não dá para desfazer.** e nada é gravado. Mudanças em outros treinos do plano não atrapalham.
 
 Em um plano concluído, o arrastar de treinos e **Mover treinos** não aparecem.
 

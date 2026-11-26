@@ -1,7 +1,7 @@
 import './training.css';
 import type { ScreenMount } from '../../app/screen';
 import { currentQuery } from '../../app/router';
-import { getAll, listActivities, onDataChange, putMany, remove } from '../../data/db';
+import { getAll, listActivities, onDataChange, putMany, remove, writeIfUnchanged } from '../../data/db';
 import { listRoutes } from '../../data/routes';
 import type { Activity } from '../../data/types';
 import { onLangChange, t as tg } from '../../i18n';
@@ -16,8 +16,8 @@ import { t } from './i18n';
 import { activitiesForPlan, linkRunTo, matchWorkouts, setManualDone } from './matching';
 import { computeProgress } from './progress';
 import { routeLookup, sameRoutes, type RouteLookup } from './route-link';
-import { planMove } from './shift';
-import { openShiftDialog } from './shift-dialog';
+import { hasRecords, planMove, recordsAfter, recordsBefore, type ShiftWrite } from './shift';
+import { openShiftDialog, type ShiftDialog, type ShiftSource } from './shift-dialog';
 import { easyPaceOf } from './structure';
 import type { PlannedWorkout, TrainingPlan } from './types';
 import { chartCard, compareCard, emptyState, header, planCard, shortDate, WEEK_SPANS, weekCard, workoutTitle, type WeekSpan } from './view';
@@ -85,6 +85,8 @@ export const mount: ScreenMount = (root) => {
   let routesLoadId = 0;
   let loaded = false;
   let disposed = false;
+  /** The open "Shift workouts" dialog, told when the data under its preview changes. */
+  let shiftDialog: ShiftDialog | null = null;
 
   const today = () => todayDate();
   const currentWeek = () => {
@@ -97,38 +99,52 @@ export const mount: ScreenMount = (root) => {
   const activePlan = () => pickActivePlan(plans, activePlanId)!;
   const isCompleted = (plan: TrainingPlan) => plan.completedAt !== undefined;
   /** The plan's workouts with what was recorded for them (run, status), as the week shows them. */
-  const planResults = (plan: TrainingPlan) => {
-    const own = workouts.filter((w) => w.planId === plan.id);
-    const match = matchWorkouts(own, activitiesForPlan(plan, activities), today());
+  const planResults = (plan: TrainingPlan, all = workouts, runs = activities) => {
+    const own = all.filter((w) => w.planId === plan.id);
+    const match = matchWorkouts(own, activitiesForPlan(plan, runs), today());
     return own.map((w) => match.byWorkout.get(w.id)!);
+  };
+  /** A plan (undefined once deleted) and its workouts with their match, from these lists. */
+  const shiftSource = (planId: string, ps = plans, all = workouts, runs = activities): ShiftSource => {
+    const plan = ps.find((p) => p.id === planId);
+    return { plan, items: plan ? planResults(plan, all, runs) : [] };
   };
 
   // ---- Undo bar: after moving workouts, put them back as they were with one write ----
 
-  let undoRecords: PlannedWorkout[] | null = null;
+  /** The last move, while it can be undone. */
+  let undoWrite: ShiftWrite | null = null;
   let undoTimer: number | undefined;
   const hideUndo = () => {
     window.clearTimeout(undoTimer);
-    undoRecords = null;
+    undoWrite = null;
     undoBar.hidden = true;
   };
-  const showUndo = (message: string, before: PlannedWorkout[]) => {
-    if (disposed || !before.length) return;
-    undoRecords = before;
+  const showUndo = (message: string, write: ShiftWrite) => {
+    if (disposed || !write.before.length) return;
+    undoWrite = write;
     undoBar.querySelector('span')!.textContent = message;
     undoBar.querySelector('button')!.textContent = t('undo');
     undoBar.hidden = false;
     window.clearTimeout(undoTimer);
     undoTimer = window.setTimeout(hideUndo, UNDO_MS);
   };
+  /** Whether the last move can still be undone with the data loaded: its plan is open and its workouts are as it left them. */
+  const canUndo = (write: ShiftWrite) => {
+    const plan = plans.find((p) => p.id === write.before[0].planId);
+    return !!plan && !isCompleted(plan) && hasRecords(workouts, recordsAfter(write));
+  };
   undoBar.querySelector('button')!.addEventListener('click', () => {
-    const records = undoRecords;
+    const write = undoWrite;
     hideUndo();
     // Not into a plan deleted or completed since.
-    const plan = records?.length ? plans.find((p) => p.id === records[0].planId) : undefined;
-    if (!records || !plan || isCompleted(plan)) return;
-    putMany('workouts', records).then(
-      () => showToast(t('undone')),
+    if (!write || !canUndo(write)) {
+      if (write) showToast(t('undoStale'), 'warn');
+      return;
+    }
+    // Checked again as it is written: a change that hasn't reached this tab yet is kept too.
+    writeIfUnchanged('workouts', recordsAfter(write), write.before).then(
+      (done) => (done ? showToast(t('undone')) : showToast(t('undoStale'), 'warn')),
       (err) => {
         console.error(err);
         showToast(String(err), 'error');
@@ -224,7 +240,10 @@ export const mount: ScreenMount = (root) => {
     activities = a;
     if (routesId === routesLoadId) routes = r;
     loaded = true;
+    // Anything the last move changed was changed again (here, in another tab, by sync): undo would overwrite it.
+    if (undoWrite && !canUndo(undoWrite)) hideUndo();
     render();
+    shiftDialog?.refresh();
   }
 
   /** Only the routes changed (renamed, deleted, or edited in another tab). */
@@ -261,9 +280,13 @@ export const mount: ScreenMount = (root) => {
     'shift-plan': () => {
       const plan = activePlan();
       if (isCompleted(plan)) return;
-      openShiftDialog(ctx, plan, {
-        items: () => planResults(plan),
-        onShifted: (before, moved) => showUndo(moved ? t('shiftDone', { n: moved }) : t('shiftUpdated'), before),
+      shiftDialog = openShiftDialog(ctx, plan, {
+        current: () => shiftSource(plan.id),
+        fresh: async () => {
+          const [p, w, a] = await Promise.all([getAll<TrainingPlan>('plans'), getAll<PlannedWorkout>('workouts'), listActivities()]);
+          return shiftSource(plan.id, p, w, a);
+        },
+        onShifted: (write, moved) => showUndo(moved ? t('shiftDone', { n: moved }) : t('shiftUpdated'), write),
       });
     },
     'reopen-plan': async () => {
@@ -410,8 +433,12 @@ export const mount: ScreenMount = (root) => {
     // Checked again on current data: a run may have been matched meanwhile.
     const write = planMove(planResults(plan), workoutId, date);
     if (!write) return;
-    await putMany('workouts', write.put);
-    showUndo(t('workoutMoved', { workout: workoutTitle(write.before[0]), date: shortDate(date) }), write.before);
+    // Only over the workouts as shown: a change made elsewhere that hasn't reached this tab yet is kept.
+    if (!(await writeIfUnchanged('workouts', recordsBefore(write), write.put))) {
+      showToast(t('changedMeanwhile'), 'warn');
+      return;
+    }
+    showUndo(t('workoutMoved', { workout: workoutTitle(write.before[0]), date: shortDate(date) }), write);
   }
 
   page.addEventListener('dragstart', (e) => {

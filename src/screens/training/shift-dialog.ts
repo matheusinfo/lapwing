@@ -1,25 +1,61 @@
 /** "Shift workouts" dialog: move the rest of a plan by some days, with a preview. */
-import { putAndRemove, putMany } from '../../data/db';
+import { writeIfUnchanged } from '../../data/db';
 import { getLang } from '../../i18n';
+import { showToast } from '../../ui/toast';
 import { dateToMs, isDateStr } from './dates';
 import { footer, open, type DialogContext } from './dialogs';
 import { t } from './i18n';
-import { applyShift, DEFAULT_UNFIT, planShift, UNFIT_CHOICES, type ShiftItem, type ShiftMove, type ShiftPlan, type UnfitChoice } from './shift';
-import type { PlannedWorkout, TrainingPlan } from './types';
+import {
+  applyShift,
+  DEFAULT_UNFIT,
+  planShift,
+  recordsBefore,
+  UNFIT_CHOICES,
+  type ShiftItem,
+  type ShiftMove,
+  type ShiftPlan,
+  type ShiftWrite,
+  type UnfitChoice,
+} from './shift';
+import type { TrainingPlan } from './types';
 import { esc, workoutTitle } from './view';
 
 /** Longest shift accepted, in days either way. */
 export const MAX_SHIFT_DAYS = 365;
 
+/** A plan and its workouts with their current match. */
+export interface ShiftSource {
+  /** The plan as it is now; undefined once deleted. */
+  plan?: TrainingPlan;
+  items: ShiftItem[];
+}
+
 export interface ShiftDialogOptions {
-  /** The plan's workouts with their current match; read again for every preview and when saving. */
-  items: () => ShiftItem[];
-  /** After saving: the workouts as they were (to undo the change) and how many changed day. */
-  onShifted: (before: PlannedWorkout[], moved: number) => void;
+  /** The plan and its workouts as the screen has them now, for the preview. */
+  current: () => ShiftSource;
+  /** The same, read again from the database, to check the preview before saving. */
+  fresh: () => Promise<ShiftSource>;
+  /** After saving: what was written (with the workouts as they were, to undo it) and how many changed day. */
+  onShifted: (write: ShiftWrite, moved: number) => void;
+}
+
+export interface ShiftDialog {
+  /** The screen's data changed: shows the preview again if what it shows changed. */
+  refresh(): void;
 }
 
 const dayDate = (d: string) =>
   new Intl.DateTimeFormat(getLang(), { weekday: 'short', day: 'numeric', month: 'short' }).format(dateToMs(d));
+
+/**
+ * What the preview shows of a shift, as text: when it changes, the preview
+ * is out of date. Null (inputs not valid) gives ''.
+ */
+export function previewKey(shift: ShiftPlan | null): string {
+  if (!shift) return '';
+  const row = (m: ShiftMove) => [m.workout.id, workoutTitle(m.workout), m.workout.date, m.to];
+  return JSON.stringify([shift.raceDay ?? null, shift.moves.map(row), shift.unfit.map(row), shift.fixed.length]);
+}
 
 function movesTable(list: ShiftMove[], toHead: string): string {
   const rows = list
@@ -37,7 +73,7 @@ function movesTable(list: ShiftMove[], toHead: string): string {
   </table></div>`;
 }
 
-export function openShiftDialog(ctx: DialogContext, plan: TrainingPlan, opts: ShiftDialogOptions): void {
+export function openShiftDialog(ctx: DialogContext, plan: TrainingPlan, opts: ShiftDialogOptions): ShiftDialog {
   const form = open(
     ctx,
     `
@@ -58,20 +94,41 @@ export function openShiftDialog(ctx: DialogContext, plan: TrainingPlan, opts: Sh
   const errorEl = form.querySelector<HTMLElement>('.trn-form-error')!;
   const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   let choice: UnfitChoice = DEFAULT_UNFIT;
+  /** The shift the preview shows, and its previewKey. */
+  let shown: ShiftPlan | null = null;
+  let shownKey = '';
+  let saving = false;
+  /** The data changed while saving: the preview catches up afterwards. */
+  let stale = false;
 
-  /** The shift for the current inputs, or null when they are not valid. */
-  const current = (): ShiftPlan | null => {
+  const showError = (message: string | null) => {
+    errorEl.textContent = message ?? '';
+    errorEl.hidden = !message;
+  };
+  /** The plan can't be changed any more: deleted or completed meanwhile (e.g. in another tab). */
+  const gone = (src: ShiftSource) => !src.plan || src.plan.completedAt !== undefined;
+  const leave = () => {
+    ctx.dialog.close();
+    showToast(t('shiftPlanGone', { name: plan.name }), 'warn');
+  };
+  /** The shift for the current inputs over these data, or null when the inputs are not valid. */
+  const shiftOf = (src: ShiftSource): ShiftPlan | null => {
     const from = fromInput.value;
     const days = Number(daysInput.value);
-    if (!isDateStr(from) || !daysInput.value.trim() || !Number.isInteger(days) || !days || Math.abs(days) > MAX_SHIFT_DAYS) return null;
-    return planShift(opts.items(), plan, from, days);
+    if (!src.plan || !isDateStr(from) || !daysInput.value.trim() || !Number.isInteger(days) || !days || Math.abs(days) > MAX_SHIFT_DAYS) return null;
+    return planShift(src.items, src.plan, from, days);
+  };
+  const updateSubmit = () => {
+    const write = shown && applyShift(shown, choice);
+    submit.disabled = saving || !write || (!write.put.length && !write.remove.length);
   };
 
-  const render = () => {
-    const shift = current();
+  const render = (shift: ShiftPlan | null) => {
+    shown = shift;
+    shownKey = previewKey(shift);
     if (!shift) {
       previewEl.innerHTML = `<p class="muted">${t('shiftInvalid')}</p>`;
-      submit.disabled = true;
+      updateSubmit();
       return;
     }
     const parts: string[] = [];
@@ -95,15 +152,20 @@ export function openShiftDialog(ctx: DialogContext, plan: TrainingPlan, opts: Sh
     }
     if (shift.fixed.length) parts.push(`<p class="muted trn-shift-fixed">${t('shiftFixed', { n: shift.fixed.length })}</p>`);
     previewEl.innerHTML = parts.join('');
-    updateSubmit(shift);
+    updateSubmit();
   };
-  const updateSubmit = (shift = current()) => {
-    const write = shift && applyShift(shift, choice);
-    submit.disabled = !write || (!write.put.length && !write.remove.length);
+  /** The preview for the inputs over the screen's data; `force`: rendered even when it would show the same. */
+  const update = (force: boolean) => {
+    const src = opts.current();
+    if (gone(src)) return leave();
+    const shift = shiftOf(src);
+    if (force || previewKey(shift) !== shownKey) render(shift);
   };
 
   form.addEventListener('input', (e) => {
-    if ((e.target as HTMLInputElement).name !== 'unfit') render();
+    if ((e.target as HTMLInputElement).name === 'unfit') return;
+    showError(null);
+    update(true);
   });
   form.addEventListener('change', (e) => {
     const target = e.target as HTMLInputElement;
@@ -112,27 +174,50 @@ export function openShiftDialog(ctx: DialogContext, plan: TrainingPlan, opts: Sh
     choice = target.value as UnfitChoice;
     updateSubmit();
   });
-  render();
+  update(true);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const shift = current();
-    if (!shift) return;
-    const write = applyShift(shift, choice);
-    if (!write.put.length && !write.remove.length) return;
-    submit.disabled = true;
+    if (saving || !shown) return;
+    saving = true;
+    updateSubmit();
     try {
-      // One write: everything changes, or nothing does.
-      if (write.remove.length) await putAndRemove('workouts', write.put, write.remove);
-      else await putMany('workouts', write.put);
+      // Saved only as previewed: read again and, if a workout changed meanwhile
+      // (another tab, sync), show the new preview and let the user confirm again.
+      const src = await opts.fresh();
+      if (!form.isConnected || !ctx.dialog.open) return;
+      if (gone(src)) return leave();
+      const shift = shiftOf(src);
+      if (!shift || previewKey(shift) !== shownKey) {
+        render(shift);
+        showError(t('shiftChanged'));
+        return;
+      }
+      const write = applyShift(shift, choice);
+      if (!write.put.length && !write.remove.length) return;
+      // One write: everything changes, or nothing does; and only over the workouts just read.
+      if (!(await writeIfUnchanged('workouts', recordsBefore(write), write.put, write.remove))) {
+        showError(t('shiftChanged'));
+        return;
+      }
+      ctx.dialog.close();
+      opts.onShifted(write, shift.moves.length);
     } catch (err) {
       console.error(err);
-      errorEl.textContent = String(err);
-      errorEl.hidden = false;
-      submit.disabled = false;
-      return;
+      showError(String(err));
+    } finally {
+      saving = false;
+      updateSubmit();
+      if (stale) refresh();
     }
-    ctx.dialog.close();
-    opts.onShifted(write.before, shift.moves.length);
   });
+
+  function refresh(): void {
+    // Closed, or replaced by another dialog.
+    if (!form.isConnected || !ctx.dialog.open) return;
+    // While saving, the preview stays as the save checks it.
+    stale = saving;
+    if (!saving) update(false);
+  }
+  return { refresh };
 }

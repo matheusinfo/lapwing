@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Activity } from '../src/data/types';
 import { matchWorkouts } from '../src/screens/training/matching';
-import { applyShift, DEFAULT_UNFIT, isMovable, moveWorkout, planMove, planShift, raceDayOf, type ShiftItem } from '../src/screens/training/shift';
+import { sameRecord } from '../src/data/same-record';
+import {
+  applyShift,
+  DEFAULT_UNFIT,
+  hasRecords,
+  isMovable,
+  moveWorkout,
+  planMove,
+  planShift,
+  raceDayOf,
+  recordsAfter,
+  recordsBefore,
+  type ShiftItem,
+} from '../src/screens/training/shift';
 import type { PlannedWorkout, TrainingPlan } from '../src/screens/training/types';
 
 const wo = (id: string, date: string, kind: PlannedWorkout['kind'], extra: Partial<PlannedWorkout> = {}): PlannedWorkout => ({
@@ -247,5 +260,55 @@ describe('moveWorkout', () => {
     const w = wo('x', '2026-11-17', 'intervals', { unlinked: true, description: 'hills', steps: [] });
     expect(moveWorkout(w, '2026-11-19')).toEqual({ ...w, date: '2026-11-19' });
     expect(w.date).toBe('2026-11-17');
+  });
+});
+
+describe('undo only over what the change left', () => {
+  const ws = [wo('a', '2026-11-17', 'easy'), wo('b', '2026-11-19', 'tempo'), wo('c', '2026-11-21', 'easy')];
+  // a and b move a day; c doesn't fit before race day and is removed.
+  const write = applyShift(planShift(itemsOf(ws), { raceDate: '2026-11-22' }, '2026-11-17', 1), 'remove');
+  const after = [moveWorkout(ws[0], '2026-11-18'), moveWorkout(ws[1], '2026-11-20')];
+
+  it('expects each record as it was, before the change', () => {
+    expect([...recordsBefore(write)]).toEqual([['a', ws[0]], ['b', ws[1]], ['c', ws[2]]]);
+    expect(hasRecords(ws, recordsBefore(write))).toBe(true);
+    expect(hasRecords(after, recordsBefore(write))).toBe(false);
+  });
+
+  it('expects each record as the change saved it, and none where it deleted one', () => {
+    const expected = recordsAfter(write);
+    expect([...expected]).toEqual([['a', after[0]], ['b', after[1]], ['c', undefined]]);
+    expect(hasRecords(after, expected)).toBe(true);
+    // Unrelated workouts don't matter.
+    expect(hasRecords([...after, wo('d', '2026-11-25', 'easy')], expected)).toBe(true);
+    // Edited since (title, skipped), moved again, created again: undo would overwrite it.
+    expect(hasRecords([{ ...after[0], title: 'Edited' }, after[1]], expected)).toBe(false);
+    expect(hasRecords([after[0], { ...after[1], status: 'skipped' }], expected)).toBe(false);
+    expect(hasRecords([moveWorkout(after[0], '2026-11-19'), after[1]], expected)).toBe(false);
+    expect(hasRecords([...after, ws[2]], expected)).toBe(false);
+    // Deleted since.
+    expect(hasRecords([after[1]], expected)).toBe(false);
+  });
+});
+
+describe('sameRecord', () => {
+  it('compares stored data deeply, in any key order', () => {
+    expect(sameRecord({ a: 1, b: [1, { c: 'x' }] }, { b: [1, { c: 'x' }], a: 1 })).toBe(true);
+    expect(sameRecord({ a: 1, b: [1, { c: 'x' }] }, { a: 1, b: [1, { c: 'y' }] })).toBe(false);
+    expect(sameRecord([1, 2], [2, 1])).toBe(false);
+    expect(sameRecord({ a: [] }, { a: {} })).toBe(false);
+    expect(sameRecord({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    expect(sameRecord({ a: '1' }, { a: 1 })).toBe(false);
+    expect(sameRecord(undefined, undefined)).toBe(true);
+    expect(sameRecord(undefined, { a: 1 })).toBe(false);
+    expect(sameRecord(null, {})).toBe(false);
+    expect(sameRecord(NaN, NaN)).toBe(true);
+  });
+
+  it('treats a key set to undefined as absent (JSON drops it)', () => {
+    expect(sameRecord({ a: 1, b: undefined }, { a: 1 })).toBe(true);
+    expect(sameRecord({ a: 1 }, { a: 1, b: undefined })).toBe(true);
+    expect(sameRecord({ a: undefined }, { b: undefined })).toBe(true);
+    expect(sameRecord({ a: undefined }, { a: null })).toBe(false);
   });
 });

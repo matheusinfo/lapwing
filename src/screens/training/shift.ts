@@ -2,6 +2,7 @@
  * Rescheduling a plan after missed days: shift the rest of it by a number of
  * days, or move one workout to another day. Pure logic, no DOM or storage.
  */
+import { sameRecord } from '../../data/same-record';
 import { addDays } from './dates';
 import { canMatchAutomatically, type WorkoutResult } from './matching';
 import type { PlannedWorkout, TrainingPlan } from './types';
@@ -138,6 +139,27 @@ export function applyShift(shift: ShiftPlan, choice: UnfitChoice): ShiftWrite {
     before.push(p.workout);
   }
   return { put, remove, before };
+}
+
+/** What a write expects to find, to be made: each workout as it was (see writeIfUnchanged in data/db.ts). */
+export const recordsBefore = (write: ShiftWrite): Map<string, PlannedWorkout | undefined> =>
+  new Map(write.before.map((w) => [w.id, w]));
+
+/**
+ * What a write left: each workout it saved, and nothing where it deleted one.
+ * Undo puts `before` back only over exactly this, so it never overwrites a
+ * change made since (in this tab, another one, or by sync).
+ */
+export const recordsAfter = (write: ShiftWrite): Map<string, PlannedWorkout | undefined> =>
+  new Map<string, PlannedWorkout | undefined>([
+    ...write.put.map((w) => [w.id, w] as const),
+    ...write.remove.map((id) => [id, undefined] as const),
+  ]);
+
+/** Whether the workouts hold exactly the expected records (undefined: no workout with that id). */
+export function hasRecords(workouts: PlannedWorkout[], expected: ReadonlyMap<string, PlannedWorkout | undefined>): boolean {
+  const byId = new Map(workouts.map((w) => [w.id, w]));
+  return [...expected].every(([id, w]) => sameRecord(byId.get(id), w));
 }
 
 /** The workout on another day; everything else (links, "unlinked", steps) is kept. */

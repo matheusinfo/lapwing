@@ -13,6 +13,7 @@
  * - `goals`:      distance/time/run-count goals (shape owned by the insights screen)
  * - `routes`:     SavedRoute, the route editor's saved routes (helpers in data/routes.ts)
  */
+import { sameRecord } from './same-record';
 import { DEFAULT_SETTINGS, type Activity, type AthleteSettings, type TrackPoint } from './types';
 
 const DB_NAME = 'lapwing';
@@ -256,6 +257,51 @@ export async function putAndRemove<T extends { id: string }>(store: StoreName, v
   });
   tracked(store, [...values.map((v) => v.id), ...ids]);
   notify(store);
+}
+
+/**
+ * Like putAndRemove, but only if some records are still exactly as expected
+ * (see sameRecord), checked and written in one transaction: a change made
+ * meanwhile (another tab, a sync pull) is never overwritten. `expected` maps
+ * each id to the record it must hold, or to undefined when it must not
+ * exist. Returns false, writing nothing, when any of them differs.
+ */
+export async function writeIfUnchanged<T extends { id: string }>(
+  store: StoreName,
+  expected: ReadonlyMap<string, unknown>,
+  values: T[],
+  ids: string[] = [],
+): Promise<boolean> {
+  const written = await tx([store], 'readwrite', (t) => {
+    const s = t.objectStore(store);
+    return new Promise<boolean>((resolve, reject) => {
+      const keys = [...expected.keys()];
+      let left = keys.length;
+      let same = true;
+      // Called from the last read's callback, while the transaction is still active.
+      const finish = () => {
+        if (same) {
+          values.forEach((v) => s.put(v));
+          ids.forEach((id) => s.delete(id));
+        }
+        resolve(same);
+      };
+      if (!left) finish();
+      for (const key of keys) {
+        const req = s.get(key);
+        req.onsuccess = () => {
+          if (!sameRecord(req.result, expected.get(key))) same = false;
+          if (--left === 0) finish();
+        };
+        req.onerror = () => reject(req.error);
+      }
+    });
+  });
+  if (written) {
+    tracked(store, [...values.map((v) => v.id), ...ids]);
+    notify(store);
+  }
+  return written;
 }
 
 // ---- Activities ----
