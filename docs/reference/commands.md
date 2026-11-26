@@ -99,7 +99,8 @@ Os atalhos não agem enquanto o foco está em `input`, `textarea`, `select` ou e
 
 | Campo | Comportamento |
 |---|---|
-| Nome da rota | Até 80 caracteres; salvo em `lapwing:name`; vira o nome do GPX exportado |
+| Nome da rota | Até 80 caracteres; renomeia a rota aberta em **Minhas rotas** (store `routes`); vira o nome do GPX exportado |
+| **Minhas rotas** (ícone de lista) / **Nova rota** (`+`) | Lista das rotas salvas (abrir, renomear com Enter/Esc, excluir) / começa uma rota vazia; `Esc` fecha a lista |
 | Pace | `m:ss` ou minutos (`6`, `5.5`, `5,5`); calcula o tempo estimado; borda de erro se inválido; salvo em `lapwing:pace` |
 
 ## Diálogos de confirmação (todas as telas)

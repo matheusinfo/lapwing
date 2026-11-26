@@ -18,7 +18,7 @@ O app abre na tela **Hoje**, que resume o seu dia: o treino de hoje, como está 
 2. Clique no mapa onde você quer começar e depois em cada ponto do caminho.
 3. O Lapwing liga os pontos seguindo ruas e trilhas. Quando o caminho é praticamente reto, ele usa uma linha reta.
 4. No painel, veja a **Distância**, a **Elevação** e o **Tempo estimado**. Mude o **Pace** para o seu ritmo, e o tempo se ajusta.
-5. Clique em **Exportar GPX** para salvar o arquivo e mandar para o relógio.
+5. A rota fica salva sozinha em **Minhas rotas** (ícone de lista no painel). Clique em **Exportar GPX** para baixar o arquivo e mandar para o relógio.
 
 Mais truques em [features/routes.md](../features/routes.md).
 

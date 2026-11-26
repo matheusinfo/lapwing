@@ -33,8 +33,9 @@
 | Lógica pura | `geo`, `compare`, `history-filters`, `history-screen`, `insights-logic`, `training-screen`, `route-router`, `parse-fit`, `zip` | Node |
 | Lógica com DOM (`DOMParser`, `Blob`, storage) | `activity`, `gpx`, `parse-tcx`, `workout-structure`, `workout-export`, `strava`, `legacy-storage`, `theme`, `theme-tokens`, `confirm` | jsdom |
 | Importação com banco simulado | `strava-archive` (CSV, tipos, datas, `sniffFormat`, `importStravaArchive`, `importActivityFiles`) | jsdom |
-| Lógica com banco simulado | `backup`, `gear` | Node |
-| Telas montadas | `activity-screen`, `activity-report-shoe`, `compare-screen`, `gear-screen`, `history-filters-screen`, `insights-screen`, `backup-section`, `strava-section` | jsdom |
+| Lógica com banco simulado | `backup`, `gear`, `sync` | Node |
+| Lógica com banco simulado e `localStorage` | `routes-library` (helpers de `data/routes.ts`, migração do rascunho, `OpenRoute`), `coach-routes` (ferramentas de rota do treinador) | jsdom |
+| Telas montadas | `activity-screen`, `activity-report-shoe`, `compare-screen`, `gear-screen`, `history-filters-screen`, `insights-screen`, `backup-section`, `strava-section`, `routes-screen` | jsdom |
 
 Os nomes `*-screen.test.ts` nem sempre montam a tela: `history-screen.test.ts` e `training-screen.test.ts` testam funções puras dessas telas. `gear.test.ts` e `gear-screen.test.ts` cobrem a tela de tênis e a regra do tênis padrão (`shoeForImport`); `activity-report-shoe.test.ts` monta só o relatório, com mapa e gráficos trocados por dublês, para testar o seletor de tênis.
 
@@ -46,7 +47,7 @@ Padrão usado em `backup`, `gear`, `strava`, `strava-archive` e nos testes de te
 
 ```ts
 const mem = vi.hoisted(() => {
-  const STORES = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals'] as const;
+  const STORES = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals', 'routes'] as const;
   const data = new Map<string, Map<unknown, { id: unknown }>>();
   const reset = () => STORES.forEach((s) => data.set(s, new Map()));
   reset();
@@ -55,7 +56,7 @@ const mem = vi.hoisted(() => {
 
 vi.mock('../src/data/db', () => ({
   STORES: [...mem.STORES],
-  SCHEMA_VERSION: 2,
+  SCHEMA_VERSION: 3,
   get: async (store: string, id: string) => structuredClone(mem.data.get(store)!.get(id)),
   // readStores, bulkWrite, … conforme o módulo testado
 }));
@@ -84,6 +85,7 @@ Telas com Chart.js/MapLibre trocam esses módulos por dublês, o que também per
 | `../src/map/base` | `createBaseMap()` devolvendo objeto com `remove()`, `addSource`, `addLayer`, `loaded`; `whenLoaded` resolvido | `map.remove()` no unmount |
 | `../src/ui/toast` | `{ showToast: vi.fn() }` | Mensagens mostradas |
 | `../src/screens/history/charts` | stub | Isola a tabela/filtros |
+| `../src/screens/routes/map`, `route/editor`, `route/router`, `profile-panel` | `createRouteMap` com `ready` resolvido; `RouteEditor` que só guarda o `RouteState` (o teste edita a rota por ele); `RoutingQueue` sem rede | Salvar, abrir, links e mudanças de outros aparelhos em `routes-screen`, sem MapLibre nem BRouter |
 
 Importe a tela **depois** dos mocks, com import dinâmico de nível superior:
 

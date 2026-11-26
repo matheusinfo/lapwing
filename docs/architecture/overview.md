@@ -169,6 +169,7 @@ src/
 │   ├── gzip.ts             gunzip/deflate-raw com DecompressionStream
 │   ├── shoes.ts            tênis: CRUD, estatísticas, avisos, tênis padrão na importação (shoeForImport)
 │   ├── strava.ts           OAuth e sincronização com o Strava
+│   ├── routes.ts           rotas salvas (store routes): acesso, rota aberta, migração do rascunho antigo
 │   └── backup.ts           backup/restauração JSON (+ gzip)
 ├── gpx/
 │   ├── parse.ts            GPX de rota → Coord[]; GpxError('invalid' | 'empty')
@@ -184,7 +185,7 @@ src/
 │   ├── confirm.ts          confirmDialog, dismissConfirms
 │   └── toast.ts            showToast
 └── screens/
-    ├── routes/             editor de rotas (prefixo CSS rm-); route/{state,editor,router}.ts
+    ├── routes/             editor de rotas (prefixo CSS rm-); route/{state,editor,router}.ts, session.ts (rota aberta), library.ts (Minhas rotas)
     ├── activity/           importação e relatório de corrida (act-)
     ├── training/           planos, treinos estruturados, exportações (trn-)
     ├── history/            tendências, recordes, filtros na URL (his-)

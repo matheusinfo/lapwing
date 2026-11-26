@@ -2,8 +2,8 @@
 # Rotas — criar percursos no mapa
 
 > **Árvore:** [docs](../README.md) › [features](README.md) › routes
-> **Resumo:** Desenhe um percurso de corrida clicando no mapa, veja distância, elevação e tempo estimado, e exporte como GPX.
-> **Tela:** `#/routes` · **Código:** `src/screens/routes/`
+> **Resumo:** Desenhe um percurso de corrida clicando no mapa, veja distância, elevação e tempo estimado, guarde quantas rotas quiser em **Minhas rotas** e exporte como GPX.
+> **Tela:** `#/routes` (uma rota salva: `#/routes?id=<id>`) · **Código:** `src/screens/routes/`, `src/data/routes.ts`
 
 ## Para que serve
 
@@ -11,6 +11,7 @@ A tela **Rotas** é um editor de percursos. Você clica no mapa e o app liga os 
 
 - descobrir quanto mede uma volta antes de sair para correr;
 - planejar um treino longo com a distância certa;
+- guardar seus percursos em **Minhas rotas** e abri-los de novo quando quiser (também em outro aparelho, com a [sincronização](settings/sync.md));
 - salvar o percurso como arquivo **GPX** (o formato de trajeto que relógios e apps como Strava e Garmin entendem).
 
 É a tela que abre quando você entra no app.
@@ -26,6 +27,8 @@ A tela **Rotas** é um editor de percursos. Você clica no mapa e o app liga os 
 7. Digite o seu **Pace** (ritmo, em minutos por quilômetro) para ver o **Tempo estimado**.
 8. Clique em **Exportar GPX** para baixar o arquivo.
 
+Não há botão de salvar: a rota entra em **Minhas rotas** sozinha assim que tem um nome ou 2 pontos, e cada mudança é guardada logo em seguida.
+
 ### Editar a rota
 
 | Você quer… | Faça assim |
@@ -38,14 +41,38 @@ A tela **Rotas** é um editor de percursos. Você clica no mapa e o app liga os 
 | Fazer o trecho voltar a seguir caminhos | Botão direito de novo na mesma linha |
 | Desfazer / refazer | **Desfazer (Ctrl+Z)** / **Refazer (Ctrl+Y)** (também Ctrl+Shift+Z) |
 | Correr no sentido contrário | **Inverter sentido** |
-| Começar do zero | **Limpar rota** |
+| Tirar todos os pontos desta rota | **Limpar rota** |
+| Começar outra rota (a atual fica guardada) | **Nova rota** (botão **+** no painel) |
+
+### Minhas rotas
+
+O botão **Minhas rotas** (ícone de lista no topo do painel; no celular, ao lado do nome da rota) abre a lista das rotas salvas, da mais recente para a mais antiga, com nome, distância, subida e data da última mudança. A rota que está no editor aparece marcada como **aberta**.
+
+| Você quer… | Faça assim |
+|---|---|
+| Abrir uma rota | Clique nela. O mapa se ajusta ao percurso |
+| Renomear | Lápis ao lado da rota, digite e tecle **Enter** (**Esc** cancela). O campo **Nome da rota** também renomeia a rota aberta |
+| Excluir | Lixeira ao lado da rota e confirme em **Excluir rota**. Não pode ser desfeito; se era a rota aberta, o editor começa uma rota nova |
+| Começar uma rota nova | **Nova rota** no topo da lista (ou o botão **+** do painel) |
+| Fechar a lista | **×**, **Esc** ou abrindo uma rota |
+
+Como as rotas são guardadas:
+
+- **Salva sozinha.** Uma rota entra na lista quando ganha um nome ou o segundo ponto. Daí em diante, toda mudança nela (pontos, caminho, nome) é guardada cerca de 0,3 s depois. Uma rota sem nome e com um ponto só não é guardada.
+- **O caminho vai junto.** A rota salva guarda os pontos e o desenho do caminho já buscado, então abrir uma rota não consulta o BRouter de novo.
+- **Rota vazia some.** Se uma rota salva fica sem nome e com menos de 2 pontos (por exemplo, depois de **Limpar rota**) e você passa para outra, ela é tirada da lista.
+- **A última rota volta.** O app lembra qual rota estava aberta neste aparelho e a abre de novo na próxima visita.
+- **Desfazer vale para a rota aberta.** Ao abrir outra rota ou começar uma nova, o histórico de desfazer recomeça.
+- **Link direto.** `#/routes?id=<id da rota>` abre aquela rota. O endereço da página acompanha a rota aberta, então dá para guardar o link nos favoritos.
+- **Em outros aparelhos.** Com a [sincronização](settings/sync.md), a lista é a mesma em todos os aparelhos. Se a rota aberta mudar em outro aparelho ou aba enquanto você não mexe nela, o editor mostra a versão nova; se ela for excluída lá, o editor começa uma rota nova e avisa (**Esta rota foi excluída em outro aparelho ou aba.**). Se você estiver editando, a sua versão é a que fica.
+- **Rotas de versões antigas.** Antes, o editor guardava uma rota só. Na primeira vez que a versão nova abre, essa rota vira uma rota salva (e continua aberta no editor). O mesmo acontece se você restaurar um [backup](settings/backup.md) antigo.
 
 ### Abrir um GPX que você já tem
 
 - Clique em **Abrir GPX** e escolha o arquivo, ou
 - arraste o arquivo para cima do mapa (aparece **Solte um arquivo GPX para abri-lo**).
 
-O mapa se ajusta ao percurso e aparece o aviso “*nome* aberto (*distância*)”.
+O GPX vira uma **rota salva nova**, com o nome do arquivo; a rota que estava aberta continua em **Minhas rotas**. O mapa se ajusta ao percurso e aparece o aviso “*nome* aberto (*distância*)”.
 
 ### Ver o perfil de elevação
 
@@ -73,14 +100,15 @@ Quando o percurso tem altitude (um GPX com `<ele>` ou uma rota desenhada, que re
 - **Perfil de elevação.** Usa no máximo 800 pontos, igualmente espaçados pela distância, e suaviza de leve o ruído do GPS (média em janelas de pelo menos 30 m). A inclinação é medida em cerca de 100 m. Subida e descida no resumo são os mesmos números do painel (calculados nos pontos originais, ignorando variações menores que 2 m). Some quando a rota tem menos de 2 pontos ou não tem altitude.
 - **Pace.** Formato `m:ss` (por exemplo `5:30`). O padrão é `6:00`. Se o valor for inválido, o campo fica marcado e o tempo some.
 - **Arquivo exportado.** GPX 1.1 com o nome da rota. O nome do arquivo vem do nome da rota, sem acentos (por exemplo, “Volta no Parque” vira `volta-no-parque.gpx`).
-- **Tudo fica salvo no navegador.** A rota, o nome, o pace e a posição do mapa são guardados automaticamente. Se você fechar a aba e voltar, a rota continua lá.
+- **Onde fica guardado.** As rotas ficam no banco do navegador (IndexedDB), entram no [backup](settings/backup.md) e na [sincronização](settings/sync.md). O pace, a posição do mapa e qual rota está aberta ficam só neste navegador. Se você fechar a aba e voltar, a rota continua lá.
 - **Mapa.** O mapa vem do OpenFreeMap (baseado no OpenStreetMap). No tema escuro, o mapa também fica escuro.
 
 ## Dicas
 
 - Para medir uma volta no quarteirão, clique em 3 ou 4 esquinas e use **Fechar circuito**.
 - Ponha pontos em todas as curvas importantes. Assim o caminho não “inventa” um atalho.
-- Errou? Ctrl+Z desfaz na hora. **Limpar rota** não pede confirmação, mas também pode ser desfeito com Ctrl+Z.
+- Errou? Ctrl+Z desfaz na hora. **Limpar rota** não pede confirmação, mas também pode ser desfeito com Ctrl+Z (enquanto a rota estiver aberta).
+- Dê nomes às rotas (“Prova 10K”, “Longão do parque”): fica fácil achar na lista e pedir ao [Treinador](coach.md) para simular uma prova nelas.
 - O GPX exportado pode ser enviado para o relógio (pelo app do fabricante) para seguir o percurso durante a corrida.
 
 ## Perguntas comuns
@@ -92,10 +120,16 @@ Sim, para carregar o mapa e buscar os caminhos. Sem internet, os trechos ficam r
 Porque o caminho pela rua era quase igual à linha reta (até 12% mais longo) ou os pontos estavam muito perto. A distância quase não muda. Se o BRouter falhou, aparece um aviso.
 
 **A rota some quando eu fecho o navegador?**
-Não. Ela fica salva neste navegador. Mas ela some se você limpar os dados do site. Exporte o GPX para guardar.
+Não. Ela fica em **Minhas rotas**, neste navegador. Mas some se você limpar os dados do site, a não ser que você tenha um [backup](settings/backup.md) ou use a [sincronização](settings/sync.md).
 
 **Posso salvar várias rotas?**
-O editor guarda uma rota de cada vez. Para guardar outras, exporte cada uma em GPX e abra de novo quando quiser.
+Sim. Todas as rotas com nome ou com pelo menos 2 pontos ficam em **Minhas rotas**. Use **Nova rota** para começar outra sem perder a atual.
+
+**Desenhei uma rota no computador. Ela aparece no celular?**
+Sim, se o site tiver o servidor de [sincronização](settings/sync.md): ela aparece em **Minhas rotas** no outro aparelho.
+
+**Atualizei o app e minha rota sumiu?**
+Não deveria: a rota que estava no editor vira uma rota salva e continua aberta. Procure em **Minhas rotas**.
 
 **Posso analisar a rota como uma corrida?**
 Não aqui. Rotas desenhadas não têm horário. Para ver relatórios, importe uma corrida gravada em **Análise** ([analysis.md](analysis.md)).
@@ -107,4 +141,6 @@ Não aqui. Rotas desenhadas não têm horário. Para ver relatórios, importe um
 - [Atalhos do editor de rotas](../reference/commands.md)
 - [Formato GPX](../reference/file-formats.md)
 - [Motor de rotas (técnico)](../architecture/routing-engine.md)
+- [Modelo de dados: `SavedRoute` (técnico)](../architecture/data-model.md#rotas-salvas-srcdatatypests)
+- [Treinador — simular uma prova numa rota](coach.md)
 - [Serviços externos: OpenFreeMap e BRouter](../architecture/external-services.md)

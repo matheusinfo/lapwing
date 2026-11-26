@@ -2,7 +2,7 @@
 # Sincronização — os mesmos dados em todos os aparelhos
 
 > **Árvore:** [docs](../../README.md) › [features](../README.md) › [settings](README.md) › sync
-> **Resumo:** Quando o site do Lapwing tem o servidor de sincronização, suas corridas, planos e metas aparecem em todos os aparelhos que abrem o mesmo endereço.
+> **Resumo:** Quando o site do Lapwing tem o servidor de sincronização, suas corridas, planos, metas e rotas salvas aparecem em todos os aparelhos que abrem o mesmo endereço.
 > **Tela:** `#/settings` (cartão **Sincronização**) · **Código:** `src/data/sync.ts`, `src/screens/settings/sync-section.ts`, `sync/server.py`
 
 ## Para que serve
@@ -24,8 +24,8 @@ O cartão **Sincronização** só aparece quando o site tem esse servidor. Em ho
 
 | Sincroniza | Fica só no aparelho |
 |---|---|
-| Corridas e trajetos GPS, planos, treinos, metas, tênis, configurações do atleta | **Login do Strava** (Client Secret e tokens): os tokens mudam a cada renovação e dois aparelhos com os mesmos tokens desconectariam um ao outro. Conecte o Strava em cada aparelho. |
-| | Preferências do `localStorage` (tema, idioma, percurso em edição, posição do mapa…) |
+| Corridas e trajetos GPS, planos, treinos, metas, tênis, configurações do atleta, [rotas salvas](../routes.md#minhas-rotas) | **Login do Strava** (Client Secret e tokens): os tokens mudam a cada renovação e dois aparelhos com os mesmos tokens desconectariam um ao outro. Conecte o Strava em cada aparelho. |
+| | Preferências do `localStorage` (tema, idioma, qual rota está aberta no editor, pace, posição do mapa…) |
 
 ## Bom saber
 
@@ -33,6 +33,15 @@ O cartão **Sincronização** só aparece quando o site tem esse servidor. Em ho
 - **O servidor não tem login próprio.** Ele precisa ficar atrás de algo que autentique (por exemplo, Cloudflare Access) e ser acessível só pelo servidor web do app, em `/api/sync/`. Ver [Para quem publica o app](#para-quem-publica-o-app).
 - **O backup continua útil.** A sincronização não guarda versões antigas: uma exclusão sincronizada não tem volta. Faça [backups](backup.md) de vez em quando.
 - **Servidor zerado:** se o banco do servidor for apagado, cada aparelho percebe (o servidor tem um identificador, `epoch`) e reenvia tudo o que tem.
+- **Depois de uma atualização que traz um tipo de dado novo** (como as rotas salvas), cada aparelho baixa tudo do servidor uma vez, para pegar o que outros aparelhos já tinham enviado. Pode demorar um pouco mais que o normal nessa primeira rodada.
+
+### Tipos de dado novos e aparelhos desatualizados
+
+Cada mudança vai para uma *store* (tipo de dado). Um aparelho com uma versão antiga do app ignora as stores que não conhece (por exemplo `routes`), mas o cursor de leitura dele passa por cima dessas mudanças. Por isso o cursor fica guardado **por lista de stores** (`lapwing-sync:cursor:<stores em ordem alfabética>`): quando a atualização traz uma store nova, a chave muda, o cursor recomeça do 0 e o aparelho lê tudo uma vez, agora incluindo as mudanças que tinha pulado. Mudanças locais ainda não enviadas continuam valendo sobre as do servidor. Uma aba antiga ainda aberta no mesmo aparelho fica com o próprio cursor e não atrapalha. A chave única das versões anteriores (`lapwing-sync:cursor`) é apagada.
+
+Escritas feitas antes de a sincronização ligar (ela começa um instante depois da primeira tela) também são enviadas: `db.ts` guarda essas chaves e as entrega ao primeiro gancho de escrita.
+
+**Atualize o servidor junto com o app.** O servidor só aceita stores da sua lista (`STORES` em `sync/server.py`) e recusa o envio inteiro (`400`) se uma mudança vier de uma store desconhecida. Um app novo falando com um servidor antigo fica com a sincronização parada (mostra erro) até o servidor ser atualizado; nada se perde, as mudanças esperam na fila.
 
 ## Para quem publica o app
 
@@ -54,4 +63,4 @@ O servidor web do app deve repassar `/api/sync/` para ele (sem cortar o caminho)
 
 Variáveis: `SYNC_DB` (padrão `/data/lapwing.db`), `SYNC_HOST`, `SYNC_PORT` (padrão `8000`), `SYNC_MAX_BODY`, `SYNC_LOG=0` para silenciar o log. Testes: `python3 -m unittest sync/test_server.py`.
 
-No navegador, o estado da sincronização fica no `localStorage` com o prefixo `lapwing-sync:` (aparelho, cursor, `epoch`, fila de envio). Esse prefixo fica de fora do backup de propósito, para que restaurar um backup em outro aparelho não copie a identidade deste.
+No navegador, o estado da sincronização fica no `localStorage` com o prefixo `lapwing-sync:` (aparelho, cursor por lista de stores, `epoch`, fila de envio). Esse prefixo fica de fora do backup de propósito, para que restaurar um backup em outro aparelho não copie a identidade deste.

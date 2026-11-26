@@ -3,7 +3,7 @@
 
 > **Árvore:** [docs](../README.md) › [architecture](README.md) › data-model
 > **Resumo:** Stores do IndexedDB, todos os tipos persistidos, unidades internas e versionamento do banco.
-> **Código:** `src/data/types.ts`, `src/data/db.ts`, `src/data/strava.ts`, `src/data/import.ts`, `src/data/strava-archive.ts`, `src/screens/training/types.ts`, `src/screens/insights/goals.ts`, `src/types.ts`
+> **Código:** `src/data/types.ts`, `src/data/db.ts`, `src/data/routes.ts`, `src/data/strava.ts`, `src/data/import.ts`, `src/data/strava-archive.ts`, `src/screens/training/types.ts`, `src/screens/insights/goals.ts`, `src/types.ts`
 
 ## Unidades internas
 
@@ -22,9 +22,9 @@
 ## Banco IndexedDB
 
 - Nome: `lapwing` (`DB_NAME`). Antigo: `route-maker` (copiado uma vez, ver [storage-and-migration.md](storage-and-migration.md)).
-- `DB_VERSION = 2`; exportado também como `SCHEMA_VERSION` (gravado em backups como `dbVersion`).
+- `DB_VERSION = 3` (a 3 criou a store `routes`); exportado também como `SCHEMA_VERSION` (gravado em backups como `dbVersion`).
 - Todas as stores usam `keyPath: 'id'`, sem índices.
-- Upgrade (`onupgradeneeded`): cria toda store de `STORES` que ainda não existe. Não há migração de registros entre versões. Para adicionar uma store: inclua em `StoreName` e `STORES` e incremente `DB_VERSION`.
+- Upgrade (`onupgradeneeded`): cria toda store de `STORES` que ainda não existe. Não há migração de registros entre versões. Para adicionar uma store: inclua em `StoreName` e `STORES` e incremente `DB_VERSION`; ela entra sozinha em backups e na sincronização, mas o servidor (`STORES` em `sync/server.py`) precisa aceitá-la (ver [sync.md](../features/settings/sync.md#tipos-de-dado-novos-e-aparelhos-desatualizados)).
 
 | Store | Registro | Dono do formato |
 |---|---|---|
@@ -35,6 +35,7 @@
 | `settings` | `{ id: 'athlete', ...AthleteSettings }`, `StravaSettings` (`id: 'strava'`) | `data/types.ts`, `data/strava.ts` |
 | `shoes` | `Shoe` | `data/types.ts` |
 | `goals` | `Goal` | `screens/insights/goals.ts` |
+| `routes` | `SavedRoute` (rotas do editor, [Minhas rotas](../features/routes.md#minhas-rotas)) | `data/types.ts`, acesso em `data/routes.ts` |
 
 ### API de `db.ts`
 
@@ -51,6 +52,7 @@
 | `newId()` | `crypto.randomUUID()` ou fallback base36 |
 | `readStores`, `countStores`, `bulkWrite`, `clearStores` | Backup/restauração (transação única) |
 | `onDataChange(fn)` | Ver [overview.md](overview.md#notificações-entre-telas-e-abas) |
+| `setWriteHook(fn)` | Gancho da sincronização para cada escrita local; escritas feitas antes do primeiro gancho (a sincronização começa um instante depois da primeira tela) ficam guardadas e são entregues a ele |
 
 ## Tipos de atividade (`src/data/types.ts`)
 
@@ -128,6 +130,45 @@ Tela em `#/gear` ([features/gear.md](../features/gear.md)); lógica em `src/data
 **Tênis padrão na importação.** `defaultShoe()` devolve o tênis padrão não aposentado. `shoeForImport(shoe, activity)` devolve o id dele só se a atividade é `run`/`trail-run`, tem `hasStartTime` e `localDay(startTime) >= inUseSince(shoe)`. Todos os caminhos de importação usam essa regra: `saveImported` (`data/import.ts`, para arquivos e o `.zip` do Strava) e `importOne` (`data/strava.ts`, sincronização). Assim, importar anos de corridas antigas não soma km a um tênis novo: o que ele rodou antes está em `startDistance`. Mudar `inUseSince` não altera corridas já salvas.
 
 **Desgaste e avisos.** `wearStatus`: `ok` abaixo de 75% (`WORN_WEAR`), `worn` de 75% até antes de 100%, `replace` a partir de 100% de `retireDistance`, `retired` se aposentado. `retireWarnings(shoes, activities)` lista os tênis em uso com nível `due` (≥ 100%) ou `near` (≥ 90%, `NEAR_RETIRE_WEAR`), os mais gastos primeiro; usado na tela de tênis e em **Hoje**.
+
+## Rotas salvas (`src/data/types.ts`)
+
+### `SavedRoute` (store `routes`)
+
+Guarda o estado do editor de rotas exatamente como estava, inclusive a geometria já buscada no BRouter, para que abrir a rota não consulte o roteador de novo.
+
+| Campo | Descrição |
+|---|---|
+| `id` | `newId()` |
+| `name` | Como digitado (sem espaços nas pontas); vazio mostra o nome padrão (**Rota de corrida**) |
+| `waypoints` | `LngLat[]`, os pontos clicados |
+| `segments` | `Segment[]`; `segments[i]` liga `waypoints[i]` a `waypoints[i + 1]` ([routing-engine.md](routing-engine.md#invariante-do-routestate)) |
+| `distance` | m, guardado a partir dos segmentos (`routeStats`) |
+| `elevationGain` | m de subida (limiar de 2 m, como o painel); 0 sem altitude |
+| `createdAt`, `updatedAt` | epoch ms; `updatedAt` muda a cada gravação (a lista ordena por ele) |
+
+```ts
+type SegmentKind = 'routed' | 'straight' | 'imported';
+type SegmentStatus = 'ready' | 'pending' | 'failed';
+interface Segment { from: LngLat; to: LngLat; kind: SegmentKind; status: SegmentStatus; coords: Coord[] }
+```
+
+Os tipos de segmento moram em `data/types.ts` (a camada de dados guarda rotas); `screens/routes/route/state.ts` os reexporta. Um segmento salvo com `status: 'pending'` é roteado de novo quando a rota é aberta.
+
+### `src/data/routes.ts`
+
+| Função | Uso |
+|---|---|
+| `listRoutes()` | Todas, `updatedAt` mais recente primeiro |
+| `getRoute(id)`, `saveRoute(route)`, `deleteRoute(id)`, `renameRoute(id, name)` | Acesso à store (pelos genéricos de `db.ts`, então a sincronização vê) |
+| `buildRoute(fields)` | Monta o registro com `distance`/`elevationGain` e uma cópia da geometria |
+| `routeQualifies(name, n)` | Se a rota merece ser guardada: nome ou pelo menos 2 waypoints |
+| `isValidGeometry`, `isValidRoute` | Checam a invariante antes de abrir um registro |
+| `joinSegments(segments)` | A rota como uma lista de pontos (também usada por `RouteState.track()` e pelo treinador) |
+| `getOpenRouteId()`, `setOpenRouteId(id)` | Rota aberta no editor deste aparelho (`lapwing:route-id`) |
+| `migrateLegacyDraft()` | Move o rascunho antigo do `localStorage` para a store ([storage-and-migration.md](storage-and-migration.md#4-rascunho-do-editor-de-rotas--rotas-salvas-srcdataroutests)) |
+
+Modelo de gravação (tela `screens/routes`, classe `OpenRoute` em `session.ts`): a rota aberta entra na store quando `routeQualifies`; depois disso cada mudança é gravada 300 ms após a última, só se o conteúdo (nome, waypoints, segmentos) mudou desde o último carregamento ou gravação. Ao trocar de rota, uma rota guardada que deixou de se qualificar é apagada.
 
 ## Treinos (`src/screens/training/types.ts`)
 

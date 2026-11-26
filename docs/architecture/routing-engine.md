@@ -3,7 +3,7 @@
 
 > **Árvore:** [docs](../README.md) › [architecture](README.md) › routing-engine
 > **Resumo:** Internos do editor de rotas: invariante do `RouteState`, tipos e status de segmento, `RoutingQueue`, BRouter `shortest`, `chooseGeometry`, snapping e histórico de undo compartilhado.
-> **Código:** `src/screens/routes/route/state.ts`, `src/screens/routes/route/router.ts`, `src/screens/routes/route/editor.ts`, `src/screens/routes/map.ts`, `src/screens/routes/index.ts`
+> **Código:** `src/screens/routes/route/state.ts`, `src/screens/routes/route/router.ts`, `src/screens/routes/route/editor.ts`, `src/screens/routes/map.ts`, `src/screens/routes/index.ts`, `src/screens/routes/session.ts`, `src/screens/routes/library.ts`, `src/data/routes.ts`
 
 ## Peças
 
@@ -13,7 +13,9 @@
 | `route/editor.ts` | `RouteEditor` | Cliques no mapa, marcadores, edições (cada uma = um passo de undo) |
 | `route/router.ts` | `RoutingQueue`, `routeSegment`, `chooseGeometry` | Requisições ao BRouter, cancelamento, escolha de geometria, snapping |
 | `map.ts` | `createRouteMap`, `setRouteData` | Mapa, camadas da rota, vista salva |
-| `index.ts` | `mount` | Liga tudo, persiste em `localStorage`, GPX abrir/exportar |
+| `index.ts` | `mount` | Liga tudo, abre/salva a rota na store `routes`, GPX abrir/exportar, link `?id=` |
+| `session.ts` | `OpenRoute` | A rota aberta e seu registro: quando gravar (nome ou 2+ pontos, só se mudou) e quando apagar ao sair |
+| `library.ts` | `createLibrary` | A lista **Minhas rotas** (abrir, renomear, excluir, nova) |
 
 Fluxo a cada mudança (registrado após `ready`):
 
@@ -21,7 +23,7 @@ Fluxo a cada mudança (registrado após `ready`):
 state.change(mutate) ─► emit() ─► routing.sync()     (inicia/cancela requisições)
                                ├► editor.render()    (setRouteData + marcadores)
                                ├► refreshPanel()     (estatísticas + toolbar)
-                               └► saveRoute em 300 ms (lapwing:route)
+                               └► scheduleSave: 300 ms → OpenRoute.save (store routes)
 ```
 
 ## Invariante do `RouteState`
@@ -29,8 +31,8 @@ state.change(mutate) ─► emit() ─► routing.sync()     (inicia/cancela req
 > `segments[i]` liga `waypoints[i]` a `waypoints[i + 1]`, logo `segments.length === max(0, waypoints.length - 1)`.
 
 - Toda mutação passa por `state.change(mutate)`: tira snapshot para undo, limpa redo, aplica, emite.
-- `load(waypoints, segments)` substitui sem histórico (usado ao restaurar do storage).
-- `track()` concatena `coords` de todos os segmentos sem repetir o ponto de junção.
+- `load(waypoints, segments)` substitui a rota e zera o histórico de undo/redo (ao abrir uma rota salva, uma rota nova ou um GPX: desfazer nunca traz pontos de outra rota).
+- `track()` concatena `coords` de todos os segmentos sem repetir o ponto de junção (`joinSegments` em `data/routes.ts`).
 - Histórico: `MAX_HISTORY = 100` snapshots.
 
 ## Segmentos
@@ -65,7 +67,7 @@ Camadas do mapa: `route-casing` (halo, `--map-casing`), `route-line`, `route-das
 | Fechar circuito | `closeLoop()` | `addPoint(waypoints[0])`; requer ≥ 2 pontos e não ser circuito |
 | Inverter | `reverse()` | Inverte waypoints, segmentos, `from/to` e `coords` |
 | Limpar | `clear()` | Esvazia (desfazível) |
-| Abrir GPX | `loadTrack(coords)` | Dois waypoints + um segmento `imported/ready` |
+| Abrir GPX | `importedRoute(coords)` (`route/state.ts`) + `state.load` | Uma rota salva nova: dois waypoints + um segmento `imported/ready`, histórico zerado |
 
 Circuito (`isLoop()`): mais de 2 waypoints e o primeiro igual ao último. Mostra um marcador único (`wp-loop`, o último fica `wp-hidden`); mover o início move também o fim. `doubleClickZoom` fica desligado para não criar dois pontos e dar zoom.
 
@@ -121,7 +123,8 @@ Só quando o caminho roteado é usado. Para cada ponta:
 
 ## Persistência e ciclo de vida
 
-- `lapwing:route` salvo 300 ms após a última mudança; no unmount (inclusive troca de tema) um salvamento pendente é feito na hora.
+- A rota aberta é gravada na store `routes` 300 ms após a última mudança, só se nome, waypoints ou segmentos mudaram desde o último carregamento ou gravação ([data-model.md](data-model.md#rotas-salvas-srcdatatypests)); no unmount (inclusive troca de tema) e no `pagehide` um salvamento pendente é feito na hora.
+- Abrir outra rota grava antes a atual (`OpenRoute.leave`). Mudanças na store vindas de outra aba ou aparelho (`onDataChange('routes')`) recarregam a rota aberta se ela não tem edições por gravar.
 - Segmentos restaurados com `status: 'pending'` são re-roteados no primeiro `sync()`.
 - A edição de rotas nunca depende de sucesso do roteamento: falha vira reta `failed`.
 

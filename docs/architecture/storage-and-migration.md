@@ -2,15 +2,15 @@
 # Armazenamento e migração
 
 > **Árvore:** [docs](../README.md) › [architecture](README.md) › storage-and-migration
-> **Resumo:** Todas as chaves de `localStorage`/`sessionStorage`, a migração Route Maker → Lapwing e a compatibilidade de backups.
-> **Código:** `src/app/legacy-storage.ts`, `src/data/db.ts`, `src/data/backup.ts`, `src/data/strava.ts`
+> **Resumo:** Todas as chaves de `localStorage`/`sessionStorage`, as migrações (Route Maker → Lapwing, rascunho do editor → rotas salvas) e a compatibilidade de backups.
+> **Código:** `src/app/legacy-storage.ts`, `src/data/db.ts`, `src/data/routes.ts`, `src/data/backup.ts`, `src/data/strava.ts`
 
 ## Onde cada dado vive
 
 | Mecanismo | Conteúdo |
 |---|---|
-| IndexedDB `lapwing` | Atividades, trilhas, planos, treinos, configurações, tênis, metas ([data-model.md](data-model.md)) |
-| `localStorage` (`lapwing:*`) | Preferências e o rascunho do editor de rotas |
+| IndexedDB `lapwing` | Atividades, trilhas, planos, treinos, configurações, tênis, metas, rotas salvas ([data-model.md](data-model.md)) |
+| `localStorage` (`lapwing:*`) | Preferências e qual rota está aberta no editor |
 | `sessionStorage` (`lapwing:*`) | Estado temporário do OAuth do Strava |
 | `BroadcastChannel('lapwing-db')` | Só mensagens (nome da store alterada), nada persistido |
 | Memória | Cache de rotas do BRouter (`router.ts`), cache de melhores esforços (`history/efforts.ts`) |
@@ -23,15 +23,16 @@ Todo acesso a storage é envolvido em `try/catch`: em modo privado ou com storag
 |---|---|---|
 | `lapwing:lang` | `src/i18n/index.ts` | `'en'` ou `'pt-BR'` (texto puro) |
 | `lapwing:theme` | `src/ui/theme.ts`, script inline de `index.html` | `'system'`, `'light'` ou `'dark'` |
-| `lapwing:route` | `src/screens/routes/index.ts` | JSON `{ waypoints: LngLat[], segments: Segment[] }` (salvo com debounce de 300 ms) |
-| `lapwing:name` | `src/screens/routes/index.ts` | JSON string com o nome da rota |
+| `lapwing:route-id` | `src/data/routes.ts` | id (texto puro) da rota salva aberta no editor deste aparelho; ausente com uma rota nova ainda não guardada. Lido também pela ferramenta `get_current_route` do treinador |
+| `lapwing:route-migration` | `src/data/routes.ts` | Temporária: id escolhido para o rascunho antigo durante a migração (ver abaixo) |
+| `lapwing:route`, `lapwing:name` | — | **Não usadas mais.** Rascunho único das versões antigas (`{ waypoints, segments }` e o nome em JSON); viram uma rota salva e são removidas |
 | `lapwing:view` | `src/screens/routes/map.ts` | JSON `{ center: [lng, lat], zoom }` (salvo em `moveend`) |
 | `lapwing:pace` | `src/screens/routes/stats.ts` | Texto do campo de pace (ex.: `6:00`), padrão `6:00` |
 | `lapwing:insights-window` | `src/screens/insights/index.ts` | `'all'` ou `'90d'` |
 | `lapwing:training:active-plan` | `src/screens/training/active-plan.ts` | id do plano ativo (escolhido em Treinos, lido também pela tela Hoje) |
 | `lapwing:training:week-span` | `src/screens/training/index.ts` | semanas exibidas na tela de treinos (`1` ou `2`) |
 
-`restoreRoute()` só aceita `lapwing:route` se `segments.length === waypoints.length - 1` (invariante de [routing-engine.md](routing-engine.md)).
+O editor só abre uma rota salva que respeita `segments.length === waypoints.length - 1` (invariante de [routing-engine.md](routing-engine.md); `isValidRoute` em `data/routes.ts`).
 
 ## Chaves de `sessionStorage`
 
@@ -48,7 +49,7 @@ Todo acesso a storage é envolvido em `try/catch`: em modo privado ou com storag
 
 ## Migração Route Maker → Lapwing
 
-O app se chamava **Route Maker**. Há três migrações, todas idempotentes.
+O app se chamava **Route Maker**. Há três migrações dessa época, todas idempotentes, e uma quarta para as rotas salvas.
 
 ### 1. Chaves de storage (`src/app/legacy-storage.ts`)
 
@@ -61,7 +62,7 @@ O app se chamava **Route Maker**. Há três migrações, todas idempotentes.
 
 Na primeira chamada a `open()`:
 
-1. Abre/cria `lapwing` (versão 2) e anota se foi criado agora (`oldVersion === 0`).
+1. Abre/cria `lapwing` (versão 3) e anota se foi criado agora (`oldVersion === 0`).
 2. `legacyDbMayExist(created)`:
    - com `indexedDB.databases()` disponível: verifica se existe um banco `route-maker`;
    - sem essa API: assume que existe só quando `lapwing` acabou de ser criado.
@@ -77,6 +78,18 @@ A migração não chama `notify()`.
 
 `validateBackup` aceita `app: 'lapwing'` e `app: 'route-maker'`. Chaves `route-maker:*` na seção `localStorage` do arquivo são renomeadas para `lapwing:*`; outras chaves sem prefixo conhecido são descartadas.
 
+### 4. Rascunho do editor de rotas → rotas salvas (`src/data/routes.ts`)
+
+Antes da store `routes`, o editor guardava uma única rota em `lapwing:route` (`{ waypoints, segments }`) e o nome em `lapwing:name`. `migrateLegacyDraft()` move esse rascunho para a store:
+
+- Roda sempre que essas chaves existem (não há marcador de “já feito”): ao abrir a tela **Rotas** e nas ferramentas de rota do treinador. Assim um rascunho trazido de volta por um backup antigo também vira rota salva.
+- Rascunho sem nome e sem pontos, ou com a invariante quebrada e sem nome: as chaves são só removidas (o editor antigo também o ignorava). Com nome e geometria inválida, vira uma rota salva só com o nome.
+- O id da rota nova é sorteado e gravado em `lapwing:route-migration` **antes** de gravar; numa nova tentativa o mesmo id é usado e, se o registro já existe, não é gravado de novo (sem cópias, sem sobrescrever edições). Ids sorteados evitam que dois aparelhos com o mesmo rascunho (de um mesmo backup) gravem a mesma chave e um apague as edições do outro pela sincronização.
+- Se a gravação falha, as chaves ficam e a migração tenta de novo na próxima vez. Depois de gravar, a rota vira a aberta no editor (`lapwing:route-id`, se ainda não houver uma) e as três chaves são removidas.
+- A escrita passa por `db.ts`, então a sincronização a envia, mesmo que aconteça antes de a sincronização ligar seu gancho (escritas anteriores ao primeiro `setWriteHook` são entregues a ele).
+
+As outras chaves do editor (`lapwing:pace`, `lapwing:view`, `lapwing:route-profile`) continuam no `localStorage`.
+
 ## Compatibilidade de backups
 
 Formato completo em [file-formats.md](../reference/file-formats.md#backup-json). O backup sempre inclui todas as `STORES` (inclusive `shoes`); o cartão de backup só mostra contagens de `SUMMARY_STORES` (`activities`, `plans`, `workouts`, `goals`). Regras de compatibilidade:
@@ -90,6 +103,7 @@ Formato completo em [file-formats.md](../reference/file-formats.md#backup-json).
 | Store desconhecida no arquivo | Listada em `unknownStores`, ignorada na restauração |
 | Registro de store conhecida sem `id` string/número finito | `BackupError('malformed')` |
 | `dbVersion` maior que `SCHEMA_VERSION` | Restaura, mas `summarizeBackup` marca `newerSchema: true` (a UI avisa) |
+| Backup anterior às rotas salvas (`dbVersion` 2, sem `routes`) | Restaura normalmente; mesmo com `replace`, as rotas salvas ficam como estão (a store não está no arquivo). O rascunho `lapwing:route`/`lapwing:name` do arquivo volta ao `localStorage` e vira uma rota salva na próxima vez que a tela **Rotas** abrir |
 | Backup sem segredos sobre um dispositivo conectado ao Strava | `planRestore` preserva `clientSecret`, `accessToken` e `refreshToken` locais quando o campo falta no arquivo |
 
 Modos de restauração (`RestoreMode`):

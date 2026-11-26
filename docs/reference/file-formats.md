@@ -302,11 +302,11 @@ Mapeamento de tipos: `wu` → `warmup`, `run` → `active`, `rec` → `recovery`
 {
   "app": "lapwing",
   "format": 1,
-  "dbVersion": 2,
+  "dbVersion": 3,
   "exportedAt": "2026-11-01T12:00:00.000Z",
   "secrets": false,
-  "stores": { "activities": [ … ], "tracks": [ … ], "plans": [], "workouts": [], "settings": [ … ], "shoes": [], "goals": [] },
-  "localStorage": { "lapwing:lang": "pt-BR", "lapwing:theme": "dark" }
+  "stores": { "activities": [ … ], "tracks": [ … ], "plans": [], "workouts": [], "settings": [ … ], "shoes": [], "goals": [], "routes": [ … ] },
+  "localStorage": { "lapwing:lang": "pt-BR", "lapwing:theme": "dark", "lapwing:route-id": "…" }
 }
 ```
 
@@ -314,7 +314,7 @@ Mapeamento de tipos: `wu` → `warmup`, `run` → `active`, `rec` → `recovery`
 |---|---|
 | `app` | `lapwing` (lê também `route-maker`) |
 | `format` | `BACKUP_FORMAT = 1`; maior → `newer-format` |
-| `dbVersion` | `SCHEMA_VERSION` (2) |
+| `dbVersion` | `SCHEMA_VERSION` (3; backups de antes das rotas salvas têm 2 e não têm `routes`) |
 | `secrets` | `false` remove `clientSecret`, `accessToken`, `refreshToken` do registro `settings/strava` |
 | `stores` | Todas as `STORES`; cada registro precisa de `id` |
 | `localStorage` | Só chaves `lapwing:*` |

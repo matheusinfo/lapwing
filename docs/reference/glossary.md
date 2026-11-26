@@ -72,6 +72,7 @@
 | Limpeza | cleanup | Função que libera mapas, gráficos, listeners e assinaturas |
 | Rota (URL) | route (`RouteDef`) | Caminho no hash (`#/history`) ligado a uma tela |
 | Rota (corrida) | route | Percurso desenhado no editor de rotas e exportado em GPX |
+| Rota salva | saved route (`SavedRoute`, store `routes`) | Rota guardada em **Minhas rotas**, com os pontos e o caminho já traçado |
 | Ponto de passagem | waypoint (`waypoints`) | Ponto clicado pelo usuário no editor de rotas |
 | Trecho, segmento | segment (`Segment`) | Caminho entre dois waypoints consecutivos; `kind` `routed`/`straight`/`imported` |
 | Roteamento | routing (`RoutingQueue`, BRouter) | Cálculo do caminho a pé entre dois pontos |
