@@ -3,7 +3,6 @@
   "short_name": "Lapwing",
   "description": "Running routes, run analysis and training plans, all in the browser.",
   "lang": "en",
-  "id": "./",
   "start_url": "./#/today",
   "scope": "./",
   "display": "standalone",
