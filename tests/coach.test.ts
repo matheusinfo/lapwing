@@ -270,6 +270,23 @@ describe('buildSnapshot', () => {
     expect(s).toContain('longest run 21.10 km on 2026-11-08');
   });
 
+  it('names the saved route of a plan workout, with its id', () => {
+    const plan: TrainingPlan = { id: 'p1', name: 'Meia', goal: 'half', raceDate: '2026-12-06', createdAt: 0 };
+    const workouts: PlannedWorkout[] = [
+      { id: 'w1', planId: 'p1', date: TODAY, kind: 'easy', title: '', distance: 8000, routeId: 'lake' },
+      { id: 'w2', planId: 'p1', date: '2026-11-15', kind: 'long', title: 'Longão', distance: 18000, routeId: 'gone' },
+    ];
+    const routes = new Map([['lake', { id: 'lake', name: 'Volta | do Ingá', distance: 8123 }]]);
+    const s = buildSnapshot(data({ plans: [plan], workouts, routes }), NOW, TODAY);
+    expect(s).toContain('- Today: 2026-11-11 Wed · easy · 8.00 km · route "Volta | do Ingá" (id lake, 8.12 km) · upcoming');
+    // A deleted route is left out.
+    expect(s).toContain('  - 2026-11-15 Sun · long · Longão · 18.00 km');
+    expect(s).not.toContain('gone');
+    expect(s).toContain("For a workout's route, call get_saved_route with its id.");
+    // Without routes (or none linked) there is no route hint.
+    expect(buildSnapshot(data({ plans: [plan], workouts }), NOW, TODAY)).not.toContain('get_saved_route');
+  });
+
   it('follows an open plan and lists completed ones', () => {
     const done: TrainingPlan = { id: 'old', name: 'Meia', goal: 'half', raceDate: '2026-11-08', createdAt: 2, completedAt: at('2026-11-09', 12) };
     const only = buildSnapshot(data({ plans: [done], activePlanId: 'old' }), NOW, TODAY);

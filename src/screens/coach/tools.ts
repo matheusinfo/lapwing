@@ -16,6 +16,7 @@ import { loadActivePlan, pickActivePlan, pickCurrentPlan } from '../training/act
 import { addDays, isDateStr, localDateOf } from '../training/dates';
 import { activitiesForPlan, matchWorkouts } from '../training/matching';
 import { computeProgress } from '../training/progress';
+import { routeLookup } from '../training/route-link';
 import type { PlannedWorkout, TrainingPlan } from '../training/types';
 import { ACTIVITY_HEADER, activityRow, clip, dur, km, pace, round, table, when, workoutLine } from './text';
 
@@ -158,10 +159,12 @@ const defaultPlan = (plans: TrainingPlan[]) => pickCurrentPlan(plans, loadActive
 // ---- get_training_plan ----
 
 async function trainingPlan(input: Record<string, unknown>, today: string): Promise<string> {
-  const [plans, workouts, activities] = await Promise.all([
+  const [plans, workouts, activities, routes] = await Promise.all([
     getAll<TrainingPlan>('plans'),
     getAll<PlannedWorkout>('workouts'),
     listActivities(),
+    // Only to name the routes of workouts: a failure leaves them out.
+    listRoutes().catch(() => [] as SavedRoute[]),
   ]);
   if (!plans.length) return 'There are no training plans.';
   let plan: TrainingPlan | undefined;
@@ -190,9 +193,13 @@ async function trainingPlan(input: Record<string, unknown>, today: string): Prom
     '',
     'Workouts:',
   ];
+  const routeById = routeLookup(routes);
   for (const w of planWorkouts) {
     const r = match.byWorkout.get(w.id)!;
-    lines.push(`- ${workoutLine(w, r.status, r.activity)}`);
+    lines.push(`- ${workoutLine(w, r.status, r.activity, routeById)}`);
+  }
+  if (planWorkouts.some((w) => w.routeId && routeById.has(w.routeId))) {
+    lines.push('', 'A workout\'s route: call get_saved_route with its id for the distance and the km-by-km elevation.');
   }
   return lines.join('\n');
 }

@@ -14,6 +14,7 @@ import { formToday, goalsToday, planDay, readiness } from '../today/calc';
 import { addDays, localDateOf, weekStart, weekday } from '../training/dates';
 import { matchWorkouts } from '../training/matching';
 import { computeProgress } from '../training/progress';
+import type { RouteLookup } from '../training/route-link';
 import type { PlannedWorkout, TrainingPlan } from '../training/types';
 import { ACTIVITY_HEADER, activityRow, clip, dur, km, pace, round, table, when, workoutLine } from './text';
 
@@ -26,6 +27,8 @@ export interface CoachData {
   /** Best efforts of the runs used for predictions (see `predictionWindowStart`). */
   efforts: Map<string, Efforts>;
   activePlanId: string | null;
+  /** Saved routes by id, to name the route a workout is linked to. */
+  routes?: RouteLookup;
 }
 
 export const RECENT_RUNS = 15;
@@ -195,19 +198,22 @@ function plan(data: CoachData, today: string): string {
   const recent = workouts.filter((w) => w.date >= addDays(today, -7) && w.date < today);
   if (recent.length) {
     lines.push('- Last 7 days of the plan:');
-    for (const w of recent) lines.push(`  - ${workoutLine(w, result(w).status, result(w).activity)}`);
+    for (const w of recent) lines.push(`  - ${workoutLine(w, result(w).status, result(w).activity, data.routes)}`);
   }
-  for (const r of day.today) lines.push(`- Today: ${workoutLine(r.workout, r.status, r.activity)}`);
+  for (const r of day.today) lines.push(`- Today: ${workoutLine(r.workout, r.status, r.activity, data.routes)}`);
   const next = workouts.filter((w) => w.date > today).slice(0, 7);
   if (next.length) {
     lines.push('- Next workouts:');
-    for (const w of next) lines.push(`  - ${workoutLine(w)}`);
+    for (const w of next) lines.push(`  - ${workoutLine(w, undefined, undefined, data.routes)}`);
   }
   const others = data.plans.filter((x) => x.id !== p.id);
   if (others.length) {
     lines.push(`- Other plans: ${others.map(planRef).join('; ')}`);
   }
-  lines.push('Use get_training_plan for every workout of a plan.');
+  lines.push(
+    'Use get_training_plan for every workout of a plan.' +
+      (workouts.some((w) => w.routeId && data.routes?.has(w.routeId)) ? ' For a workout\'s route, call get_saved_route with its id.' : ''),
+  );
   return lines.join('\n');
 }
 

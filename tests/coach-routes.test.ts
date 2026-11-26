@@ -1,12 +1,24 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mem = vi.hoisted(() => ({ routes: new Map<string, { id: string } & Record<string, unknown>>(), ids: 0 }));
+const mem = vi.hoisted(() => ({
+  routes: new Map<string, { id: string } & Record<string, unknown>>(),
+  plans: [] as unknown[],
+  workouts: [] as unknown[],
+  ids: 0,
+}));
 
 vi.mock('../src/data/db', () => ({
   newId: () => `new${++mem.ids}`,
   get: async (_s: string, id: string) => structuredClone(mem.routes.get(id)),
-  getAll: async (store: string) => (store === 'routes' ? [...mem.routes.values()].map((r) => structuredClone(r)) : []),
+  getAll: async (store: string) =>
+    store === 'routes'
+      ? [...mem.routes.values()].map((r) => structuredClone(r))
+      : store === 'plans'
+        ? structuredClone(mem.plans)
+        : store === 'workouts'
+          ? structuredClone(mem.workouts)
+          : [],
   put: async (_s: string, value: { id: string }) => void mem.routes.set(value.id, structuredClone(value)),
   remove: async (_s: string, id: string) => void mem.routes.delete(id),
   listActivities: async () => [],
@@ -33,6 +45,8 @@ const save = (id: string, name: string, updatedAt: number, points = 30) =>
 
 beforeEach(() => {
   mem.routes.clear();
+  mem.plans = [];
+  mem.workouts = [];
   localStorage.clear();
 });
 
@@ -96,5 +110,22 @@ describe('coach route tools', () => {
     const { content } = await runTool('get_saved_route', { id: 'r1' });
     expect(content).toMatch(/^Route "unnamed"/);
     expect(content).toContain('straight lines');
+  });
+  it('names the saved route of each plan workout, so its id can be looked up', async () => {
+    save('r1', 'Meia | de Maringá', 10);
+    mem.plans = [{ id: 'p1', name: 'Meia', goal: 'half', raceDate: '2026-12-06', createdAt: 0 }];
+    mem.workouts = [
+      { id: 'w1', planId: 'p1', date: '2026-12-06', kind: 'race', title: 'Prova', distance: 21100, routeId: 'r1' },
+      { id: 'w2', planId: 'p1', date: '2026-11-29', kind: 'long', title: '', distance: 16000, routeId: 'deleted' },
+    ];
+    const { content } = await runTool('get_training_plan', {}, '2026-11-26');
+    const lines = content.split('\n');
+    expect(lines.find((l) => l.startsWith('- 2026-12-06'))).toMatch(/· route "Meia \| de Maringá" \(id r1, 3\.2\d km\) ·/);
+    // A route deleted since is left out.
+    expect(lines.find((l) => l.startsWith('- 2026-11-29'))).not.toContain('route');
+    expect(content).toContain('call get_saved_route with its id');
+
+    mem.workouts = [{ id: 'w3', planId: 'p1', date: '2026-11-29', kind: 'easy', title: '' }];
+    expect((await runTool('get_training_plan', {}, '2026-11-26')).content).not.toContain('get_saved_route');
   });
 });

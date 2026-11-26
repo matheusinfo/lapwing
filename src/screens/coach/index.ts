@@ -1,12 +1,14 @@
 import './coach.css';
 import type { ScreenMount } from '../../app/screen';
 import { getAll, getSettings, listActivities } from '../../data/db';
+import { listRoutes } from '../../data/routes';
 import { getLang, onLangChange } from '../../i18n';
 import { confirmDialog } from '../../ui/confirm';
 import { loadEfforts } from '../history/efforts';
 import type { Goal } from '../insights/goals';
 import { predictionRuns } from '../insights/predictions';
 import { loadActivePlan } from '../training/active-plan';
+import { routeLookup } from '../training/route-link';
 import type { PlannedWorkout, TrainingPlan } from '../training/types';
 import { CoachError, coachStatus, streamChat, type CoachMessage } from './api';
 import { buildSnapshot, predictionWindowStart } from './context';
@@ -59,17 +61,22 @@ interface Live {
 
 /** Reads everything the snapshot needs and builds it. */
 async function buildContext(signal: AbortSignal): Promise<string> {
-  const [activities, settings, plans, workouts, goals] = await Promise.all([
+  const [activities, settings, plans, workouts, goals, routes] = await Promise.all([
     listActivities(),
     getSettings(),
     getAll<TrainingPlan>('plans'),
     getAll<PlannedWorkout>('workouts'),
     getAll<Goal>('goals'),
+    // Only to name the routes of workouts: never keeps the coach from starting.
+    listRoutes().catch(() => []),
   ]);
   const now = Date.now();
   const efforts = await loadEfforts(predictionRuns(activities, predictionWindowStart(now)), signal);
   signal.throwIfAborted();
-  return buildSnapshot({ activities, settings, plans, workouts, goals, efforts, activePlanId: loadActivePlan() }, now);
+  return buildSnapshot(
+    { activities, settings, plans, workouts, goals, efforts, activePlanId: loadActivePlan(), routes: routeLookup(routes) },
+    now,
+  );
 }
 
 function errorText(err: unknown): string {

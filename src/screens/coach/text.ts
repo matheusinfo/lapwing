@@ -6,6 +6,7 @@
 import type { Activity } from '../../data/types';
 import { formatDuration } from '../../format';
 import { localDateOf, weekday } from '../training/dates';
+import { routeOf, type RouteLookup, type RouteRef } from '../training/route-link';
 import { stepsToText } from '../training/structure';
 import type { PlannedWorkout, WorkoutStatus } from '../training/types';
 
@@ -57,8 +58,14 @@ export function activityRow(a: Activity): string[] {
   ];
 }
 
-/** One line per workout: "2026-11-16 Mon · tempo · Limiar · 8.00 km @ 4:50/km · wu 2km; … · upcoming". */
-export function workoutLine(w: PlannedWorkout, status?: WorkoutStatus, run?: Activity): string {
+/** A saved route as the coach reads it: name, id (for get_saved_route) and distance. */
+export const routeRefText = (r: RouteRef) => `route "${clip(r.name, 60) || 'unnamed'}" (id ${r.id}, ${km(r.distance)})`;
+
+/**
+ * One line per workout: "2026-11-16 Mon · tempo · Limiar · 8.00 km @ 4:50/km · wu 2km; … · upcoming".
+ * With `routes`, the saved route it is linked to (a deleted route is left out).
+ */
+export function workoutLine(w: PlannedWorkout, status?: WorkoutStatus, run?: Activity, routes?: RouteLookup): string {
   const parts = [`${w.date} ${WEEKDAYS[weekday(w.date)]}`, w.kind];
   if (w.title) parts.push(clip(w.title, 60));
   const target = [w.distance ? km(w.distance) : '', w.duration ? dur(w.duration) : '', w.pace ? `@ ${pace(w.pace)}` : '']
@@ -66,6 +73,8 @@ export function workoutLine(w: PlannedWorkout, status?: WorkoutStatus, run?: Act
     .join(' ');
   if (target) parts.push(target);
   if (w.steps?.length) parts.push(`steps: ${stepsToText(w.steps)}`);
+  const route = routeOf(w, routes);
+  if (route) parts.push(routeRefText(route));
   if (w.description) parts.push(`notes: ${clip(w.description, 200)}`);
   if (status) parts.push(status);
   if (run) parts.push(`run ${run.id} (${km(run.summary.distance)} in ${dur(run.summary.movingTime)}, ${pace(run.summary.avgPace)})`);

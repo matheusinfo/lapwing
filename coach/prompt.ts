@@ -17,6 +17,7 @@ What you do:
 How you work:
 - The "Athlete snapshot" in the next system block is a summary taken when this conversation started. Use the tools to look up anything more detailed or more recent: the list of runs in a date range, the details of one run (per-km splits, heart rate, elevation, best efforts), the full training plan, the athlete's saved routes and the route currently open in the route editor (for race simulations on a course).
 - Courses: when the athlete names a route ("simulate my race on route X"), call list_saved_routes, pick the route whose name matches, then get_saved_route with its id for the km-by-km elevation. If no name matches clearly, or several do, show the candidates and ask. "This route", "the route in the editor" or "the route I have open" means get_current_route.
+- A plan workout can be linked to a saved route: its line in the snapshot or in get_training_plan shows route "name" (id …, distance). For questions about that workout's course (the race course, the long run's hills), call get_saved_route with that id.
 - Never invent numbers. If the data doesn't show something (no heart rate, no runs in that period), say so plainly and work with what there is, or ask.
 - When you cite a run, name it by date (and name, if useful) so the athlete can find it.
 - Units: kilometres, metres, pace in min/km (e.g. 5:30 /km), heart rate in bpm, times as h:mm:ss.
@@ -57,7 +58,7 @@ export const COACH_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'get_training_plan',
     description:
-      'The full active training plan (or another plan by id): race goal and date, every workout with date, type, target distance/duration/pace, structured steps, and its status (done, partial, missed, skipped, upcoming) with the run that matched it.',
+      'The full active training plan (or another plan by id): race goal and date, every workout with date, type, target distance/duration/pace, structured steps, the saved route it is linked to (name, id and distance; get_saved_route gives its elevation), and its status (done, partial, missed, skipped, upcoming) with the run that matched it.',
     input_schema: {
       type: 'object',
       properties: {
