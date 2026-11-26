@@ -73,6 +73,8 @@ export const mount: ScreenMount = (root) => {
   let loaded = false;
   let shoes: Shoe[] = [];
   let activities: Activity[] = [];
+  /** Open state of the retired section, kept across re-renders once the user toggled it. */
+  let retiredOpen: boolean | undefined;
 
   const byId = (id: string | undefined) => shoes.find((s) => s.id === id);
   const sortedShoes = () => {
@@ -99,7 +101,8 @@ export const mount: ScreenMount = (root) => {
 
   function cardHtml(shoe: Shoe, st: ShoeStats): string {
     const status = STATUS[st.status];
-    const pct = Math.round(st.wear * 100);
+    // Rounded down: a shoe below its limit never shows 100%.
+    const pct = Math.floor(st.wear * 100 + 1e-9);
     const sub = shoeLabel(shoe);
     let projection: string;
     if (shoe.retiredAt) projection = esc(t('retiredOn', { date: formatDate(shoe.retiredAt) }));
@@ -156,6 +159,8 @@ export const mount: ScreenMount = (root) => {
   }
 
   function render() {
+    const details = page.querySelector<HTMLDetailsElement>('.gear-retired');
+    if (details) retiredOpen = details.open;
     if (!loaded) return;
     const header = `
       <header class="page-header gear-header">
@@ -174,7 +179,7 @@ export const mount: ScreenMount = (root) => {
     // Runs from before every shoe went into use are not counted: that mileage is in `startDistance`.
     const since = active.map(inUseSince).sort()[0];
     const unassigned = since
-      ? activities.filter((a) => isRunType(a.type) && !a.shoeId && localDay(a.startTime) >= since).length
+      ? activities.filter((a) => isRunType(a.type) && a.hasStartTime && !a.shoeId && localDay(a.startTime) >= since).length
       : 0;
     const cards = (list: Shoe[]) => list.map((s) => cardHtml(s, shoeStats(s, activities))).join('');
     const warnings = retireWarnings(active, activities);
@@ -201,7 +206,7 @@ export const mount: ScreenMount = (root) => {
       ${active.length ? `<div class="gear-grid">${cards(active)}</div>` : ''}
       ${
         retired.length
-          ? `<details class="gear-retired"${active.length ? '' : ' open'}>
+          ? `<details class="gear-retired"${(retiredOpen ?? !active.length) ? ' open' : ''}>
               <summary>${esc(t('retiredSection', { count: retired.length }))}</summary>
               <div class="gear-grid">${cards(retired)}</div>
             </details>`

@@ -48,6 +48,8 @@ vi.mock('../src/data/db', () => ({
 
 const { mount } = await import('../src/screens/gear/index');
 const { setLang } = await import('../src/i18n');
+const { kmInput, kmValue } = await import('../src/screens/gear/dialogs');
+const { shoeKm } = await import('../src/screens/gear/warnings');
 
 const flush = async () => {
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
@@ -109,7 +111,7 @@ describe('gear screen', () => {
     expect(form.querySelector<HTMLElement>('.gear-form-error')!.hidden).toBe(false);
 
     (form.elements.namedItem('name') as HTMLInputElement).value = '<b>Pegasus</b>';
-    (form.elements.namedItem('start') as HTMLInputElement).value = '50,5';
+    (form.elements.namedItem('start') as HTMLInputElement).value = '50.5';
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     await flush();
 
@@ -269,5 +271,33 @@ describe('gear screen', () => {
     await flush();
     expect((mem.store('shoes').get('due') as Shoe).retiredAt).toBeTypeOf('number');
     expect([...root.querySelectorAll<HTMLElement>('.gear-alert')].map((li) => li.dataset.id)).toEqual(['near']);
+  });
+});
+
+describe('shoe km fields', () => {
+  it('reads plain decimals with the language separator and refuses the rest', () => {
+    expect(kmInput('50.5', 'en')).toBe(50_500);
+    expect(kmInput('50,5', 'pt-BR')).toBe(50_500);
+    expect(kmInput('50.5', 'pt-BR')).toBe(50_500);
+    expect(kmInput(' 12 ', 'en')).toBe(12_000);
+    expect(kmInput('', 'en')).toBe(0);
+    // In English a comma groups thousands: refused rather than read as 1.2 km.
+    expect(kmInput('1,200', 'en')).toBeNull();
+    for (const bad of ['0x10', '1e3', '-5', '1.2345', '1.2.3', 'abc', '100001']) expect(kmInput(bad, 'en')).toBeNull();
+  });
+
+  it('shows the exact stored value, so saving unchanged keeps it', () => {
+    expect(kmValue(123_456, 'en')).toBe('123.456');
+    expect(kmValue(123_456, 'pt-BR')).toBe('123,456');
+    expect(kmInput(kmValue(123_456, 'pt-BR'), 'pt-BR')).toBe(123_456);
+    expect(kmValue(700_000, 'en')).toBe('700');
+  });
+
+  it('never shows a shoe below its limit as reaching it', () => {
+    setLang('en');
+    expect(shoeKm(599_960)).toBe('599 km');
+    expect(shoeKm(600_000)).toBe('600 km');
+    expect(shoeKm(40, 'up')).toBe('0.1 km');
+    expect(shoeKm(50_550)).toBe('50.5 km');
   });
 });

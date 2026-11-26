@@ -10,6 +10,7 @@ import {
 } from '../../data/shoes';
 import type { Activity, Shoe } from '../../data/types';
 import { formatDistance } from '../../format';
+import { getLang } from '../../i18n';
 import { showToast } from '../../ui/toast';
 import { t } from './i18n';
 
@@ -49,12 +50,28 @@ const checked = (form: HTMLFormElement, name: string) =>
   (form.elements.namedItem(name) as HTMLInputElement | null)?.checked ?? false;
 
 /** Kilometre input text → metres (accepts a decimal comma); null when invalid. */
-function kmInput(text: string): number | null {
-  if (text === '') return 0;
-  const n = Number(text.replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 1000) : null;
+/** Longest distance a km field accepts (m). */
+const MAX_KM_FIELD = 100_000_000;
+
+/**
+ * A km field in metres: plain digits with up to 3 decimals; `null` when invalid.
+ * The decimal separator follows the language ("1,5" in pt-BR); in English a comma
+ * is a thousands separator, so "1,200" is refused instead of read as 1.2 km.
+ */
+export function kmInput(text: string, lang = getLang()): number | null {
+  const s = text.trim();
+  if (s === '') return 0;
+  const decimal = lang === 'pt-BR' ? /^\d+(?:[.,]\d{1,3})?$/ : /^\d+(?:\.\d{1,3})?$/;
+  if (!decimal.test(s)) return null;
+  const m = Math.round(Number(s.replace(',', '.')) * 1000);
+  return m <= MAX_KM_FIELD ? m : null;
 }
-const kmValue = (m: number) => String(Math.round(m / 100) / 10);
+
+/** Metres as typed in a km field: up to 3 decimals, so saving unchanged keeps the exact value. */
+export function kmValue(m: number, lang = getLang()): string {
+  const text = String(Math.round(m) / 1000);
+  return lang === 'pt-BR' ? text.replace('.', ',') : text;
+}
 
 /** A real calendar day "YYYY-MM-DD" (rejects e.g. 2026-02-31). */
 function isDay(text: string): boolean {

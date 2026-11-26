@@ -182,6 +182,11 @@ describe('default shoe on import', () => {
 });
 
 describe('assignCandidates', () => {
+  it('skips runs without a start time (they are dated at import, not on a real day)', () => {
+    const acts = [act(1, 5), act(2, 5, { hasStartTime: false })];
+    expect(assignCandidates(acts, { shoeId: 's1', onlyUnassigned: true }).map((a) => a.id)).toEqual([acts[0].id]);
+  });
+
   it('filters by date range, run type and existing shoe', () => {
     const acts = [
       act(1, 5),

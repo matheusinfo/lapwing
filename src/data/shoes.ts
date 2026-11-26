@@ -221,7 +221,8 @@ export interface AssignFilter {
 /** Runs that a bulk "assign shoe to past runs" would change. */
 export function assignCandidates(activities: Activity[], f: AssignFilter): Activity[] {
   return activities.filter((a) => {
-    if (!isRunType(a.type) || a.shoeId === f.shoeId) return false;
+    // A run without a start time has no real day (it is dated at import).
+    if (!isRunType(a.type) || !a.hasStartTime || a.shoeId === f.shoeId) return false;
     if (f.onlyUnassigned && a.shoeId) return false;
     const day = localDay(a.startTime);
     if (f.from && day < f.from) return false;
