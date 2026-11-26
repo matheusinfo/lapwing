@@ -14,6 +14,7 @@ Instalar não muda onde ficam seus dados: eles continuam no navegador do aparelh
 ## O que é preciso
 
 - O site precisa estar em **HTTPS** (ou ser aberto em `localhost`). Num endereço `http://` comum o app funciona, mas não pode ser instalado nem usado offline. No Docker, coloque um proxy com HTTPS na frente ([Rodar com Docker](docker.md#https-e-proxy-reverso)).
+- Atrás de um login na frente do site (por exemplo, Cloudflare Access), o app continua instalável: o manifesto é pedido com os cookies da sessão. Quando a sessão expira, abrir o app leva de novo à tela de login; depois de entrar, as atualizações voltam a chegar.
 - Abrir o site uma vez com internet. Nessa visita o navegador baixa o app inteiro (cerca de 2,5 MB) para usar offline.
 
 ## Android

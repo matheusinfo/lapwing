@@ -111,7 +111,8 @@ describe('manifest and icons', () => {
   });
 
   it('is linked from index.html with the apple touch icon', () => {
-    expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
+    // Fetched with cookies: behind a login proxy a cookieless request gets the login page.
+    expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />');
     expect(html).toContain('<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />');
   });
 });

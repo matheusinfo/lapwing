@@ -6,7 +6,8 @@
     <title>Lapwing</title>
     <meta name="theme-color" content="#ffffff" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- With cookies, so it loads behind a login proxy (e.g. Cloudflare Access). -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <script>
       // Apply the saved theme before the first paint (see src/ui/theme.ts).
