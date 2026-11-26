@@ -11,16 +11,18 @@
  *                  records such as { id: 'strava', ... }
  * - `shoes`:      Shoe
  * - `goals`:      distance/time/run-count goals (shape owned by the insights screen)
+ * - `routes`:     SavedRoute, the route editor's saved routes (helpers in data/routes.ts)
  */
 import { DEFAULT_SETTINGS, type Activity, type AthleteSettings, type TrackPoint } from './types';
 
 const DB_NAME = 'lapwing';
 /** The database's name before the app was renamed to Lapwing; copied over once, then deleted. */
 const LEGACY_DB_NAME = 'route-maker';
-const DB_VERSION = 2;
-export type StoreName = 'activities' | 'tracks' | 'plans' | 'workouts' | 'settings' | 'shoes' | 'goals';
+/** 3 added the `routes` store. */
+const DB_VERSION = 3;
+export type StoreName = 'activities' | 'tracks' | 'plans' | 'workouts' | 'settings' | 'shoes' | 'goals' | 'routes';
 /** Every store, e.g. for backups. New stores are created on upgrade (bump DB_VERSION). */
-export const STORES: StoreName[] = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals'];
+export const STORES: StoreName[] = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals', 'routes'];
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -147,14 +149,27 @@ function notify(store: StoreName): void {
 /** Called after every committed local write with the keys it touched (put or deleted). */
 export type WriteHook = (store: StoreName, ids: IDBValidKey[]) => void;
 let writeHook: WriteHook | null = null;
+/**
+ * Writes committed before any hook was installed. Sync starts a moment after
+ * the first screen (e.g. the route editor moving an old draft into the
+ * `routes` store), so these are handed to the first hook instead of missed.
+ */
+let earlyWrites: [StoreName, IDBValidKey[]][] | null = [];
 
 /** Installs (or, with null, removes) the hook that learns about local writes. */
 export function setWriteHook(fn: WriteHook | null): void {
   writeHook = fn;
+  const early = earlyWrites;
+  earlyWrites = null;
+  if (fn) early?.forEach(([store, ids]) => tracked(store, ids));
 }
 
 function tracked(store: StoreName, ids: IDBValidKey[]): void {
-  if (!writeHook || !ids.length) return;
+  if (!ids.length) return;
+  if (!writeHook) {
+    earlyWrites?.push([store, ids]);
+    return;
+  }
   try {
     writeHook(store, ids);
   } catch (err) {

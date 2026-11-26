@@ -95,6 +95,18 @@ class SyncServerTest(unittest.TestCase):
         self.assertEqual(self.post_status(b"not json"), 400)
         self.assertEqual(self.get("/api/sync/status")["seq"], 0)
 
+    def test_saved_routes_sync(self):
+        route = {"id": "r1", "name": "Volta do Ingá", "waypoints": [[-51.93, -23.42], [-51.94, -23.43]],
+                 "segments": [{"from": [-51.93, -23.42], "to": [-51.94, -23.43], "kind": "routed", "status": "ready",
+                               "coords": [[-51.93, -23.42, 550], [-51.94, -23.43, 560]]}],
+                 "distance": 1500, "elevationGain": 10, "createdAt": 1, "updatedAt": 2}
+        self.assertEqual(self.post_status({"device": "A", "changes": [{"store": "routes", "id": "r1", "deleted": False, "data": route}]}), 200)
+        self.assertEqual(self.get("/api/sync/changes?since=0&device=B")["changes"],
+                         [{"store": "routes", "id": "r1", "deleted": False, "data": route}])
+        self.post({"device": "A", "changes": [{"store": "routes", "id": "r1", "deleted": True}]})
+        self.assertEqual(self.get("/api/sync/changes?since=1&device=B")["changes"],
+                         [{"store": "routes", "id": "r1", "deleted": True}])
+
     def test_strava_login_is_never_stored(self):
         self.post({"device": "A", "changes": [
             {"store": "settings", "id": "strava", "deleted": False, "data": {"id": "strava", "refreshToken": "x"}},

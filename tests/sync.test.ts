@@ -3,17 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Two in-memory "devices" standing in for IndexedDB (no fake-indexeddb here):
 // `mem.current` picks whose database the db module reads and writes.
 const mem = vi.hoisted(() => {
-  const STORES = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals'] as const;
+  const STORES = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals', 'routes'] as const;
   type DB = Map<string, Map<unknown, { id: unknown } & Record<string, unknown>>>;
   const fresh = (): DB => new Map(STORES.map((s) => [s, new Map()]));
-  const state = { STORES, dbs: { A: fresh(), B: fresh() } as Record<string, DB>, current: 'A', fresh };
+  // The stores the app "knows": a test can drop one to play an older version.
+  const known: string[] = [...STORES];
+  const state = { STORES, known, dbs: { A: fresh(), B: fresh() } as Record<string, DB>, current: 'A', fresh };
   return state;
 });
 
 vi.mock('../src/data/db', () => {
   const db = () => mem.dbs[mem.current];
   return {
-    STORES: [...mem.STORES],
+    STORES: mem.known,
     setWriteHook: () => {},
     listKeys: async (store: string) => [...db().get(store)!.keys()],
     getMany: async (store: string, ids: unknown[]) => ids.map((id) => structuredClone(db().get(store)!.get(id))),
@@ -118,6 +120,7 @@ function device(name: 'A' | 'B') {
 
 beforeEach(() => {
   server = fakeServer();
+  mem.known.splice(0, mem.known.length, ...mem.STORES);
   mem.dbs = { A: mem.fresh(), B: mem.fresh() };
   for (const k of Object.keys(storages)) delete storages[k];
 });
@@ -237,6 +240,72 @@ describe('SyncEngine', () => {
     const fresh = new SyncEngine({ fetch: server.fetch, storage: memStorage() });
     expect(await fresh.probe()).toBe(true);
     expect(fresh.status.state).toBe('auth');
+  });
+
+  it('syncs saved routes', async () => {
+    const a = device('A');
+    const b = device('B');
+    await a.probe();
+    await b.probe();
+    const route = { id: 'r1', name: 'Volta do Ingá', waypoints: [[1, 2], [3, 4]], segments: [], distance: 1500 };
+    a.put('routes', route);
+    await a.sync();
+    await b.sync();
+    expect(b.db('routes').get('r1')).toEqual(route);
+    b.del('routes', 'r1');
+    await b.sync();
+    await a.sync();
+    expect(a.db('routes').has('r1')).toBe(false);
+  });
+
+  it('gets the routes pushed before this device was updated from an app without them', async () => {
+    const a = device('A');
+    await a.probe();
+    a.put('routes', { id: 'r1', name: 'Prova' });
+    a.put('goals', { id: 'g1', km: 30 });
+    await a.sync();
+    a.put('routes', { id: 'r2', name: 'Longão' });
+    await a.sync();
+
+    // Device B ran an older app, which kept one cursor (`lapwing-sync:cursor`)
+    // and skipped the `routes` changes while moving past them.
+    storages.B = memStorage();
+    storages.B.setItem('lapwing-sync:device', 'device-b');
+    storages.B.setItem('lapwing-sync:epoch', server.s.epoch);
+    storages.B.setItem('lapwing-sync:cursor', String(server.s.seq));
+    mem.dbs.B.get('goals')!.set('g1', { id: 'g1', km: 30 });
+
+    // Now B runs this version: it reads everything once more and gets the routes.
+    const b = device('B');
+    await b.probe();
+    await b.sync();
+    expect([...b.db('routes').keys()].sort()).toEqual(['r1', 'r2']);
+    expect(storages.B.getItem('lapwing-sync:cursor')).toBeNull();
+    // Nothing is sent back: B had no changes of its own.
+    expect(server.s.rows.size).toBe(3);
+  });
+
+  it('keeps a separate cursor for an older version still open in another tab', async () => {
+    const a = device('A');
+    const b = device('B');
+    await a.probe();
+    await b.probe();
+    await b.sync();
+    a.put('routes', { id: 'r1', name: 'Prova' });
+    await a.sync();
+
+    // An older version without `routes` pulls first: it skips the route.
+    mem.known.splice(mem.known.indexOf('routes'), 1);
+    const old = new SyncEngine({ fetch: server.fetch, storage: storages.B, compress: false });
+    mem.current = 'B';
+    await old.probe();
+    await old.sync();
+    expect(b.db('routes').size).toBe(0);
+
+    // The current version's cursor didn't move: it still gets the route.
+    mem.known.push('routes');
+    await b.sync();
+    expect(b.db('routes').get('r1')).toEqual({ id: 'r1', name: 'Prova' });
   });
 
   it('resends everything when the server was reset', async () => {

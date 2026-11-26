@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // In-memory stand-in for the IndexedDB module (no fake-indexeddb here).
 const mem = vi.hoisted(() => {
-  const STORES = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals'] as const;
+  const STORES = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals', 'routes'] as const;
   const data = new Map<string, Map<unknown, { id: unknown }>>();
   const reset = () => STORES.forEach((s) => data.set(s, new Map()));
   reset();
@@ -11,7 +11,7 @@ const mem = vi.hoisted(() => {
 
 vi.mock('../src/data/db', () => ({
   STORES: [...mem.STORES],
-  SCHEMA_VERSION: 2,
+  SCHEMA_VERSION: 3,
   readStores: async (stores: string[]) =>
     Object.fromEntries(stores.map((s) => [s, [...mem.data.get(s)!.values()].map((r) => structuredClone(r))])),
   get: async (store: string, id: string) => structuredClone(mem.data.get(store)!.get(id)),
@@ -138,16 +138,19 @@ describe('createBackup', () => {
     seed('activities', { id: 'a1', name: 'Run' } as never);
     seed('tracks', { id: 'a1', points: [{ lat: 1, lon: 2 }] } as never);
     seed('settings', { id: 'athlete', maxHr: 190 } as never, STRAVA);
+    seed('routes', { id: 'r1', name: 'Volta do Ingá', waypoints: [], segments: [] } as never);
     storage.set('lapwing:lang', 'pt-BR');
+    storage.set('lapwing:route-id', 'r1');
     storage.set('unrelated', 'x');
   });
 
   it('exports every store and the app localStorage keys, without secrets by default', async () => {
     const b = await createBackup({ now: new Date('2026-11-01T12:00:00Z') });
-    expect(b).toMatchObject({ app: 'lapwing', format: 1, dbVersion: 2, exportedAt: '2026-11-01T12:00:00.000Z', secrets: false });
+    expect(b).toMatchObject({ app: 'lapwing', format: 1, dbVersion: 3, exportedAt: '2026-11-01T12:00:00.000Z', secrets: false });
     expect(Object.keys(b.stores).sort()).toEqual([...mem.STORES].sort());
     expect(b.stores.tracks[0]).toEqual({ id: 'a1', points: [{ lat: 1, lon: 2 }] });
-    expect(b.localStorage).toEqual({ 'lapwing:lang': 'pt-BR' });
+    expect(b.stores.routes).toEqual([{ id: 'r1', name: 'Volta do Ingá', waypoints: [], segments: [] }]);
+    expect(b.localStorage).toEqual({ 'lapwing:lang': 'pt-BR', 'lapwing:route-id': 'r1' });
     const strava = b.stores.settings.find((r) => r.id === 'strava')!;
     expect(strava).toEqual({ id: 'strava', clientId: '123', athleteName: 'Ana' });
     expect(b.stores.settings.find((r) => r.id === 'athlete')).toEqual({ id: 'athlete', maxHr: 190 });
@@ -226,6 +229,27 @@ describe('restoreBackup', () => {
 
     await restoreBackup(backup({ shoes: [] }), 'replace');
     expect(all('shoes')).toEqual([]);
+  });
+
+  it('restores a backup made before saved routes without touching them', async () => {
+    seed('routes', { id: 'r1', name: 'Volta do Ingá' } as never);
+    // An old backup: no `routes` store, the route editor's draft in localStorage.
+    const old = validateBackup({
+      app: 'lapwing',
+      format: 1,
+      dbVersion: 2,
+      exportedAt: '2026-10-01T10:00:00.000Z',
+      stores: { plans: [{ id: 'p9', name: 'Old plan' }] },
+      localStorage: { 'lapwing:route': '{"waypoints":[],"segments":[]}', 'lapwing:name': '"Prova"' },
+    });
+    expect(summarizeBackup(old)).toMatchObject({ newerSchema: false, unknownStores: [] });
+    expect(summarizeBackup(old).counts.routes).toBe(0);
+    const res = await restoreBackup(old, 'replace');
+    expect(res.counts).toEqual({ plans: 1 });
+    expect(all('routes')).toEqual([{ id: 'r1', name: 'Volta do Ingá' }]);
+    expect(all('plans')).toEqual([{ id: 'p9', name: 'Old plan' }]);
+    // The draft comes back; the route editor turns it into a saved route (data/routes.ts).
+    expect(storage.get('lapwing:name')).toBe('"Prova"');
   });
 
   it('ignores and reports unknown stores, and restores localStorage keys', async () => {

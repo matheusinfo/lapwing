@@ -42,6 +42,8 @@ const TOOL_LABEL: Record<string, CoachKey> = {
   get_run_details: 'tool_get_run_details',
   get_training_plan: 'tool_get_training_plan',
   get_current_route: 'tool_get_current_route',
+  list_saved_routes: 'tool_list_saved_routes',
+  get_saved_route: 'tool_get_saved_route',
 };
 const toolLabel = (name: string) => (TOOL_LABEL[name] ? t(TOOL_LABEL[name]) : name);
 

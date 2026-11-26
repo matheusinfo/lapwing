@@ -115,7 +115,14 @@ describe('buildParams', () => {
   });
 
   it('declares tools with strict-enough schemas', () => {
-    expect(COACH_TOOLS.map((t) => t.name)).toEqual(['list_runs', 'get_run_details', 'get_training_plan', 'get_current_route']);
+    expect(COACH_TOOLS.map((t) => t.name)).toEqual([
+      'list_runs',
+      'get_run_details',
+      'get_training_plan',
+      'get_current_route',
+      'list_saved_routes',
+      'get_saved_route',
+    ]);
     for (const tool of COACH_TOOLS) expect(tool.input_schema).toMatchObject({ type: 'object', additionalProperties: false });
   });
 });

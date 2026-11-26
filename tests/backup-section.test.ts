@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mem = vi.hoisted(() => {
-  const STORES = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals'] as const;
+  const STORES = ['activities', 'tracks', 'plans', 'workouts', 'settings', 'shoes', 'goals', 'routes'] as const;
   const data = new Map<string, Map<unknown, { id: unknown }>>();
   const listeners = new Set<(s: string) => void>();
   const reset = () => STORES.forEach((s) => data.set(s, new Map()));
@@ -12,7 +12,7 @@ const mem = vi.hoisted(() => {
 
 vi.mock('../src/data/db', () => ({
   STORES: [...mem.STORES],
-  SCHEMA_VERSION: 2,
+  SCHEMA_VERSION: 3,
   countStores: async (stores: string[]) => Object.fromEntries(stores.map((s) => [s, mem.data.get(s)!.size])),
   readStores: async (stores: string[]) => Object.fromEntries(stores.map((s) => [s, [...mem.data.get(s)!.values()]])),
   get: async (store: string, id: string) => mem.data.get(store)!.get(id),
@@ -67,10 +67,14 @@ describe('backup section', () => {
   it('shows stored counts and keeps them fresh', async () => {
     await until(() => el.querySelector('.bk-counts')!.textContent!.includes('1'));
     const values = () => [...el.querySelectorAll('.bk-counts dd')].map((d) => d.textContent);
-    expect(values()).toEqual(['0', '1', '0', '0']);
+    expect(values()).toEqual(['0', '1', '0', '0', '0']);
     mem.data.get('goals')!.set('g1', { id: 'g1' });
     mem.listeners.forEach((fn) => fn('goals'));
     await until(() => values()[3] === '1');
+    mem.data.get('routes')!.set('r1', { id: 'r1' });
+    mem.listeners.forEach((fn) => fn('routes'));
+    await until(() => values()[4] === '1');
+    expect([...el.querySelectorAll('.bk-counts dt')].map((d) => d.textContent)[4]).toBe('Routes');
   });
 
   it('shows an error for a file that is not a backup', async () => {

@@ -1,6 +1,6 @@
 import './routes.css';
 import { createRouteMap } from './map';
-import { RouteState, type Segment } from './route/state';
+import { importedRoute, RouteState } from './route/state';
 import { RouteEditor } from './route/editor';
 import { RoutingQueue } from './route/router';
 import { GpxError, parseGpx } from '../../gpx/parse';
@@ -11,18 +11,42 @@ import { onLangChange, t, translateDom } from '../../i18n';
 import { renderStats, setupPaceInput } from './stats';
 import { setupToolbar, updateToolbar } from './toolbar';
 import { createProfilePanel } from './profile-panel';
+import { createLibrary } from './library';
+import { OpenRoute, type RouteContent } from './session';
 import { showToast } from '../../ui/toast';
-import type { LngLat } from '../../types';
+import { confirmDialog } from '../../ui/confirm';
+import { onDataChange } from '../../data/db';
+import {
+  deleteRoute,
+  getOpenRouteId,
+  getRoute,
+  isValidRoute,
+  listRoutes,
+  migrateLegacyDraft,
+  renameRoute,
+  setOpenRouteId,
+} from '../../data/routes';
+import type { SavedRoute } from '../../data/types';
+import { currentPath, currentQuery } from '../../app/router';
+import type { Coord } from '../../types';
 import type { ScreenMount } from '../../app/screen';
 
-const ROUTE_KEY = 'lapwing:route';
-const NAME_KEY = 'lapwing:name';
+/** Edits are written to the open route's record this long after the last one. */
+const SAVE_DELAY_MS = 300;
 
 const TEMPLATE = /* html */ `
   <div class="rm-map"></div>
 
   <aside class="rm-panel">
     <h1 class="rm-title" data-i18n="appTitle"></h1>
+    <button id="btn-library" class="rm-panel-btn" type="button" aria-expanded="false" aria-controls="rm-library"
+      data-i18n-title="myRoutes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></svg>
+      <span class="rm-panel-btn-label" data-i18n="myRoutes"></span>
+    </button>
+    <button id="btn-new" class="rm-panel-btn" type="button" data-i18n-title="newRoute">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
+    </button>
 
     <input id="route-name" class="rm-route-name" type="text" maxlength="80"
       data-i18n-placeholder="defaultRouteName" data-i18n-title="routeName" />
@@ -52,6 +76,21 @@ const TEMPLATE = /* html */ `
     <p class="rm-hint" id="hint"></p>
     <p class="rm-status" id="status" aria-live="polite"></p>
   </aside>
+
+  <section class="rm-library" id="rm-library" aria-labelledby="rm-library-title" hidden>
+    <div class="rm-lib-head">
+      <h2 id="rm-library-title" data-i18n="myRoutes"></h2>
+      <button type="button" class="rm-lib-close" data-action="close" data-i18n-title="routesClose">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+      </button>
+    </div>
+    <button type="button" class="btn small rm-lib-new" data-action="new">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
+      <span data-i18n="newRoute"></span>
+    </button>
+    <ul class="rm-lib-list"></ul>
+    <p class="rm-lib-empty" data-i18n="routesEmpty" hidden></p>
+  </section>
 
   <nav class="rm-toolbar">
     <button id="btn-open" class="labelled" type="button">
@@ -116,39 +155,19 @@ const TEMPLATE = /* html */ `
   <input id="file-input" type="file" accept=".gpx,application/gpx+xml" hidden />
 `;
 
-// ---- Small localStorage helpers (storage can be unavailable) ----
-
-function load<T>(key: string): T | null {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw === null ? null : (JSON.parse(raw) as T);
-  } catch {
-    return null;
-  }
-}
-
-function save(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Not important if this fails (private mode, quota).
-  }
-}
-
-function restoreRoute(state: RouteState): void {
-  const saved = load<{ waypoints: LngLat[]; segments: Segment[] }>(ROUTE_KEY);
-  if (!saved || !Array.isArray(saved.waypoints) || !Array.isArray(saved.segments)) return;
-  if (saved.waypoints.length && saved.segments.length !== saved.waypoints.length - 1) return;
-  state.load(saved.waypoints, saved.segments);
-}
-
 function fitPadding() {
   return window.innerWidth > 640
     ? { top: 60, bottom: 110, left: 340, right: 70 }
     : { top: 220, bottom: 130, left: 30, right: 30 };
 }
 
-/** The route editor: draw running routes on the map and open/export GPX. */
+/**
+ * The route editor: draw running routes on the map and open/export GPX.
+ *
+ * Routes are saved in the `routes` store (see data/routes.ts): the open one
+ * is written a moment after every edit, "My routes" lists them, and
+ * `#/routes?id=<routeId>` opens one.
+ */
 export const mount: ScreenMount = (root) => {
   root.classList.add('rm-root');
   root.innerHTML = TEMPLATE;
@@ -159,10 +178,7 @@ export const mount: ScreenMount = (root) => {
 
   translateDom(root, t);
 
-  // ---- Settings in the side panel ----
   const nameInput = $<HTMLInputElement>('route-name');
-  nameInput.value = load<string>(NAME_KEY) ?? '';
-  nameInput.addEventListener('input', () => save(NAME_KEY, nameInput.value));
   const routeName = () => nameInput.value.trim() || t('defaultRouteName');
 
   // ---- Map and route ----
@@ -182,26 +198,250 @@ export const mount: ScreenMount = (root) => {
     updateToolbar(state, editor);
   };
 
+  // ---- The open route and its record ----
+
+  let open = OpenRoute.fresh();
+  /** False until the route to show first is in the editor: no saves before that. */
+  let loaded = false;
+  /** Bumped by every switch of route, so slower ones that started earlier give up. */
+  let switchId = 0;
   let saveTimer: number | undefined;
-  const saveRoute = () => {
-    saveTimer = undefined;
-    save(ROUTE_KEY, { waypoints: state.waypoints, segments: state.segments });
-  };
-  // Leaving the screen (or a theme change, which rebuilds it) saves a pending edit right away.
-  cleanups.push(() => {
-    if (saveTimer === undefined) return;
+
+  const content = (): RouteContent => ({ name: nameInput.value, waypoints: state.waypoints, segments: state.segments });
+
+  /** Keeps the URL on the open route (`#/routes?id=…`) without a history entry or remount. */
+  function writeUrl(): void {
+    if (signal.aborted || currentPath() !== '/routes') return;
+    const hash = open.saved ? `#/routes?id=${encodeURIComponent(open.id)}` : '#/routes';
+    if (location.hash !== hash) window.history.replaceState(window.history.state, '', hash);
+  }
+
+  function saveNow(): void {
     window.clearTimeout(saveTimer);
-    saveRoute();
-  });
+    saveTimer = undefined;
+    if (!loaded) return;
+    const target = open;
+    const wasSaved = target.saved;
+    target.save(content()).then(
+      (wrote) => {
+        if (wrote && !wasSaved && target === open) writeUrl();
+      },
+      (err) => {
+        console.warn('Could not save the route:', err);
+        if (!signal.aborted) showToast(t('routeSaveError'), 'error');
+      },
+    );
+  }
+
+  function scheduleSave(): void {
+    if (!loaded) return;
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveNow, SAVE_DELAY_MS);
+  }
+
+  /** Lets the current route go: its last edits are saved (or an empty one is removed). */
+  function leaveCurrent(): void {
+    window.clearTimeout(saveTimer);
+    saveTimer = undefined;
+    if (!loaded) return;
+    open.leave(content()).catch((err) => {
+      console.warn('Could not save the route:', err);
+      showToast(t('routeSaveError'), 'error');
+    });
+  }
+
+  function fitTo(track: Coord[]): void {
+    const box = bounds(track);
+    if (box) map.fitBounds(box, { padding: fitPadding(), maxZoom: 17 });
+  }
+
+  /** Puts a stored route in the editor (undo history starts over). */
+  function show(route: SavedRoute, fit: boolean): void {
+    open = OpenRoute.from(route);
+    nameInput.value = route.name;
+    state.load(route.waypoints, route.segments);
+    if (fit) fitTo(state.track());
+  }
+
+  /** Opens a saved route by id. Returns false when it doesn't exist (or another switch won). */
+  async function openRoute(id: string, opts: { fit: boolean }): Promise<boolean> {
+    if (loaded && id === open.id && open.saved) {
+      if (opts.fit) fitTo(state.track());
+      return true;
+    }
+    const mine = ++switchId;
+    const route = await getRoute(id).catch(() => undefined);
+    if (signal.aborted || mine !== switchId) return false;
+    if (!route || !isValidRoute(route)) return false;
+    await ready;
+    if (signal.aborted || mine !== switchId) return false;
+    leaveCurrent();
+    show(route, opts.fit);
+    setOpenRouteId(route.id);
+    loaded = true;
+    writeUrl();
+    renderLibrary();
+    return true;
+  }
+
+  /** Starts a new, empty route (stored once it has a name or 2 points). */
+  function newRoute(opts: { keepCurrent: boolean } = { keepCurrent: true }): void {
+    switchId++;
+    if (opts.keepCurrent) leaveCurrent();
+    else {
+      window.clearTimeout(saveTimer);
+      saveTimer = undefined;
+    }
+    open = OpenRoute.fresh();
+    loaded = true;
+    nameInput.value = '';
+    state.load([], []);
+    setOpenRouteId(null);
+    writeUrl();
+    renderLibrary();
+  }
+
+  // ---- My routes ----
+
+  let libraryLoad = 0;
+  let libraryRoutes: SavedRoute[] | null = null;
+  const renderLibrary = () => library.render(libraryRoutes, open.saved ? open.id : null);
+
+  async function refreshLibrary(): Promise<void> {
+    const mine = ++libraryLoad;
+    let routes: SavedRoute[];
+    try {
+      routes = await listRoutes();
+    } catch (err) {
+      console.warn('Could not list the routes:', err);
+      routes = [];
+    }
+    if (signal.aborted || mine !== libraryLoad) return;
+    libraryRoutes = routes;
+    renderLibrary();
+  }
+
+  const library = createLibrary(
+    root,
+    {
+      refresh: () => void refreshLibrary(),
+      create: () => {
+        newRoute();
+        library.toggle(false);
+      },
+      open: (id) => {
+        void openRoute(id, { fit: true }).then((ok) => {
+          if (signal.aborted) return;
+          if (ok) library.toggle(false);
+          else showToast(t('routeNotFound'), 'warn');
+        });
+      },
+      rename: (id, name) => {
+        if (id === open.id) {
+          nameInput.value = name;
+          saveNow();
+          return;
+        }
+        renameRoute(id, name).catch((err) => {
+          console.warn('Could not rename the route:', err);
+          if (!signal.aborted) showToast(t('routeSaveError'), 'error');
+        });
+      },
+      remove: async (route) => {
+        const ok = await confirmDialog({
+          title: t('dlgDeleteRoute'),
+          message: t('confirmDeleteRoute', { name: route.name.trim() || t('defaultRouteName') }),
+          confirmLabel: t('dlgDelete'),
+          tone: 'danger',
+        });
+        if (!ok || signal.aborted) return;
+        // Start over without saving the deleted route's pending edits.
+        if (route.id === open.id) newRoute({ keepCurrent: false });
+        try {
+          await deleteRoute(route.id);
+        } catch (err) {
+          console.warn('Could not delete the route:', err);
+          if (!signal.aborted) showToast(t('routeDeleteError'), 'error');
+        }
+      },
+    },
+    signal,
+  );
+
+  // ---- Changes from other tabs and devices ----
+
+  let checkId = 0;
+  /** The open route changed or was deleted elsewhere: follow it, unless there are local edits to save. */
+  async function checkOpenRoute(): Promise<void> {
+    if (!loaded || !open.saved) return;
+    const mine = ++checkId;
+    const target = open;
+    const route = await getRoute(target.id).catch(() => null);
+    if (signal.aborted || mine !== checkId || target !== open || target.busy || target.isDirty(content())) return;
+    if (route === null) return; // Couldn't read: try again on the next change.
+    if (!route) {
+      newRoute({ keepCurrent: false });
+      showToast(t('routeDeletedElsewhere'), 'warn');
+    } else if (route.updatedAt !== target.updatedAt && isValidRoute(route)) {
+      window.clearTimeout(saveTimer);
+      saveTimer = undefined;
+      show(route, false);
+      renderLibrary();
+    }
+  }
+
+  cleanups.push(
+    onDataChange((store) => {
+      if (store !== 'routes') return;
+      if (library.isOpen) void refreshLibrary();
+      void checkOpenRoute();
+    }),
+  );
+
+  // ---- Deep links: #/routes?id=<routeId> ----
+
+  const onHash = () => {
+    if (currentPath() !== '/routes') return;
+    const id = currentQuery().get('id');
+    // No id (e.g. the menu link): keep the open route, just show it in the URL.
+    if (!id || (id === open.id && open.saved)) return writeUrl();
+    void openRoute(id, { fit: true }).then((ok) => {
+      if (ok || signal.aborted) return;
+      showToast(t('routeNotFound'), 'warn');
+      writeUrl();
+    });
+  };
+  window.addEventListener('hashchange', onHash, { signal });
+
+  // ---- Settings in the side panel ----
+
+  nameInput.addEventListener('input', scheduleSave);
   cleanups.push(
     onLangChange(() => {
       translateDom(root, t);
       refreshPanel();
+      renderLibrary();
     }),
   );
   setupPaceInput(refreshPanel);
+  $<HTMLButtonElement>('btn-new').addEventListener('click', () => {
+    newRoute();
+    library.toggle(false);
+  });
 
-  ready.then(() => {
+  // Leaving the screen (or a theme change, which rebuilds it) saves a pending edit right away.
+  cleanups.push(() => {
+    if (saveTimer !== undefined) saveNow();
+  });
+  window.addEventListener('pagehide', () => {
+    if (saveTimer !== undefined) saveNow();
+  }, { signal });
+
+  // ---- First route: the deep link, else the one open last time on this device ----
+
+  // A switch made by the user before this (New route, a GPX, a link) wins over it.
+  const linked = currentQuery().get('id');
+  ready.then(async () => {
     if (signal.aborted) return;
     state.onChange(() => {
       routing.sync();
@@ -209,17 +449,33 @@ export const mount: ScreenMount = (root) => {
       refreshPanel();
       // Also resizes the map when the profile appears or goes, before any fitBounds.
       profile.update(state.track());
-      window.clearTimeout(saveTimer);
-      saveTimer = window.setTimeout(saveRoute, 300);
+      scheduleSave();
     });
-    restoreRoute(state);
+    // The single draft of older versions becomes a saved route (and the open one).
+    await migrateLegacyDraft();
+    if (signal.aborted) return;
+    if (!loaded && linked) {
+      const ok = await openRoute(linked, { fit: true });
+      if (signal.aborted) return;
+      if (!ok && !loaded) showToast(t('routeNotFound'), 'warn');
+    }
+    const last = getOpenRouteId();
+    if (!loaded && last) {
+      await openRoute(last, { fit: false });
+      if (signal.aborted) return;
+    }
+    // Nothing (left) to open: a new route.
+    loaded = true;
+    // Draws what is in the editor (a switch made before the map was ready couldn't).
     state.emit();
+    writeUrl();
   });
   refreshPanel();
 
   // ---- Open and export GPX ----
   const fileInput = $<HTMLInputElement>('file-input');
 
+  /** An opened GPX file becomes a new saved route. */
   async function openFile(file: File) {
     let parsed;
     try {
@@ -231,12 +487,17 @@ export const mount: ScreenMount = (root) => {
     }
     await ready;
     if (signal.aborted) return;
-    editor.loadTrack(parsed.coords);
+    switchId++;
+    leaveCurrent();
+    open = OpenRoute.fresh();
+    loaded = true;
     const name = parsed.name ?? file.name.replace(/\.gpx$/i, '');
     nameInput.value = name;
-    save(NAME_KEY, name);
-    const box = bounds(parsed.coords);
-    if (box) map.fitBounds(box, { padding: fitPadding(), maxZoom: 17 });
+    const route = importedRoute(parsed.coords);
+    state.load(route.waypoints, route.segments);
+    saveNow();
+    library.toggle(false);
+    fitTo(parsed.coords);
     showToast(t('gpxLoaded', { name, distance: formatDistance(trackDistance(parsed.coords)) }));
   }
 
@@ -290,8 +551,8 @@ export const mount: ScreenMount = (root) => {
   });
 
   return () => {
-    lifetime.abort();
     cleanups.forEach((fn) => fn());
-    root.classList.remove('rm-root');
+    lifetime.abort();
+    root.classList.remove('rm-root', 'rm-library-open');
   };
 };

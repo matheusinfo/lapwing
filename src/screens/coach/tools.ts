@@ -5,18 +5,18 @@
  * comes back as an error result the model can read and recover from.
  */
 import { getActivity, getAll, getSettings, getTrack, listActivities } from '../../data/db';
-import type { AthleteSettings } from '../../data/types';
+import type { AthleteSettings, SavedRoute } from '../../data/types';
 import { hrZoneSeconds } from '../../data/metrics';
+import { getOpenRouteId, getRoute, isValidRoute, joinSegments, listRoutes, migrateLegacyDraft } from '../../data/routes';
 import { paceStarts, paceZoneSeconds } from '../../data/zones';
 import { elevationGainLoss, haversine, trackDistance } from '../../geo';
-import type { Coord, LngLat } from '../../types';
+import type { Coord } from '../../types';
 import { aerobicDecoupling, bestEfforts, buildStreams, detectFastBlocks, kmSplits } from '../activity/calc';
 import { loadActivePlan, pickActivePlan, pickCurrentPlan } from '../training/active-plan';
 import { addDays, isDateStr, localDateOf } from '../training/dates';
 import { activitiesForPlan, matchWorkouts } from '../training/matching';
 import { computeProgress } from '../training/progress';
 import type { PlannedWorkout, TrainingPlan } from '../training/types';
-import { RouteState, type Segment } from '../routes/route/state';
 import { ACTIVITY_HEADER, activityRow, clip, dur, km, pace, round, table, when, workoutLine } from './text';
 
 export interface ToolResult {
@@ -199,9 +199,6 @@ async function trainingPlan(input: Record<string, unknown>, today: string): Prom
 
 // ---- get_current_route ----
 
-const ROUTE_KEY = 'lapwing:route';
-const NAME_KEY = 'lapwing:name';
-
 /**
  * Elevation profile per km of a route: elevation at both ends, climb and
  * descent (same 2 m noise filter as `elevationGainLoss`) and average grade.
@@ -244,26 +241,19 @@ export function routeProfile(track: Coord[]): string[][] {
   return rows;
 }
 
-function currentRoute(): string {
-  let saved: { waypoints: LngLat[]; segments: Segment[] } | null = null;
-  let name = '';
-  try {
-    const raw = localStorage.getItem(ROUTE_KEY);
-    saved = raw ? JSON.parse(raw) : null;
-    name = JSON.parse(localStorage.getItem(NAME_KEY) ?? '""') ?? '';
-  } catch {
-    saved = null;
-  }
-  if (!saved || !Array.isArray(saved.waypoints) || !Array.isArray(saved.segments)) {
-    return 'The route editor is empty. Ask the athlete to open the course GPX (or draw it) in Routes.';
-  }
-  const state = new RouteState();
-  state.load(saved.waypoints, saved.segments);
-  const track = state.track();
-  if (track.length < 2) return 'The route editor is empty. Ask the athlete to open the course GPX (or draw it) in Routes.';
+const routeLabel = (route: SavedRoute) => clip(route.name, 100) || 'unnamed';
+
+/** A saved route in detail: distance, climb and descent, and the elevation profile per km. */
+export function describeRoute(route: SavedRoute): string {
+  const track = joinSegments(route.segments);
+  const head = `Route "${routeLabel(route)}" (id ${route.id})`;
+  if (track.length < 2) return `${head} has no path yet (fewer than 2 points).`;
   const distance = trackDistance(track);
   const ele = elevationGainLoss(track);
-  const lines = [`Route "${clip(String(name), 100) || 'unnamed'}": ${km(distance)}.`];
+  const lines = [`${head}: ${km(distance)}.`];
+  if (route.segments.some((s) => s.status !== 'ready')) {
+    lines.push('Some legs are straight lines (the path finder failed or had not answered yet), so the real distance may be a little longer.');
+  }
   if (!ele.hasElevation) {
     lines.push('It has no elevation data.');
     return lines.join('\n');
@@ -276,6 +266,49 @@ function currentRoute(): string {
     table(['km', 'elevation', 'gain', 'loss', 'avg grade'], routeProfile(track)),
   );
   return lines.join('\n');
+}
+
+const NO_OPEN_ROUTE =
+  'No route is open in the route editor. Use list_saved_routes to see the saved routes, or ask the athlete to open the course GPX (or draw it) in Routes.';
+
+/** The route open in the route editor on this device (its id is kept in `lapwing:route-id`). */
+async function currentRoute(): Promise<string> {
+  await migrateLegacyDraft(); // An old single draft becomes the open saved route.
+  const id = getOpenRouteId();
+  const route = id ? await getRoute(id) : undefined;
+  if (!route || !isValidRoute(route) || joinSegments(route.segments).length < 2) return NO_OPEN_ROUTE;
+  return describeRoute(route);
+}
+
+// ---- list_saved_routes / get_saved_route ----
+
+async function listSavedRoutes(): Promise<string> {
+  await migrateLegacyDraft();
+  const routes = (await listRoutes()).filter(isValidRoute);
+  if (!routes.length) return 'There are no saved routes. The athlete can draw one or open a GPX file in Routes.';
+  const openId = getOpenRouteId();
+  return [
+    `${routes.length} saved routes, most recently changed first:`,
+    '',
+    table(
+      ['id', 'name', 'distance', 'climb', 'last changed', 'open in editor'],
+      routes.map((r) => [
+        r.id,
+        clip(r.name, 60) || 'unnamed',
+        km(r.distance),
+        `+${Math.round(r.elevationGain)} m`,
+        localDateOf(r.updatedAt),
+        r.id === openId ? 'yes' : '',
+      ]),
+    ),
+  ].join('\n');
+}
+
+async function savedRoute(input: Record<string, unknown>): Promise<string> {
+  if (typeof input.id !== 'string' || !input.id) throw new ToolInputError('id is required.');
+  const route = await getRoute(input.id);
+  if (!route || !isValidRoute(route)) throw new ToolInputError(`No saved route with id ${input.id}. Use list_saved_routes to find ids.`);
+  return describeRoute(route);
 }
 
 // ---- Dispatcher ----
@@ -292,7 +325,11 @@ export async function runTool(name: string, input: unknown, today = localDateOf(
       case 'get_training_plan':
         return { content: await trainingPlan(input, today) };
       case 'get_current_route':
-        return { content: currentRoute() };
+        return { content: await currentRoute() };
+      case 'list_saved_routes':
+        return { content: await listSavedRoutes() };
+      case 'get_saved_route':
+        return { content: await savedRoute(input) };
       default:
         return { content: `Unknown tool ${name}.`, isError: true };
     }

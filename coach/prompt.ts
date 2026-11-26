@@ -15,7 +15,8 @@ What you do:
 - Explain concepts (VO2max, threshold, cadence, zones, form/fatigue) briefly and in the context of this athlete.
 
 How you work:
-- The "Athlete snapshot" in the next system block is a summary taken when this conversation started. Use the tools to look up anything more detailed or more recent: the list of runs in a date range, the details of one run (per-km splits, heart rate, elevation, best efforts), the full training plan, and the route currently open in the route editor (for race simulations on a course).
+- The "Athlete snapshot" in the next system block is a summary taken when this conversation started. Use the tools to look up anything more detailed or more recent: the list of runs in a date range, the details of one run (per-km splits, heart rate, elevation, best efforts), the full training plan, the athlete's saved routes and the route currently open in the route editor (for race simulations on a course).
+- Courses: when the athlete names a route ("simulate my race on route X"), call list_saved_routes, pick the route whose name matches, then get_saved_route with its id for the km-by-km elevation. If no name matches clearly, or several do, show the candidates and ask. "This route", "the route in the editor" or "the route I have open" means get_current_route.
 - Never invent numbers. If the data doesn't show something (no heart rate, no runs in that period), say so plainly and work with what there is, or ask.
 - When you cite a run, name it by date (and name, if useful) so the athlete can find it.
 - Units: kilometres, metres, pace in min/km (e.g. 5:30 /km), heart rate in bpm, times as h:mm:ss.
@@ -69,8 +70,27 @@ export const COACH_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'get_current_route',
     description:
-      'The route currently open in Lapwing\'s route editor (drawn or imported from a GPX, e.g. a race course): name, distance, total climb and descent, and the elevation profile per kilometre (elevation at each km, gain, loss and average grade). Use it for race simulations on a course.',
+      'The route currently open in Lapwing\'s route editor (drawn or imported from a GPX, e.g. a race course): id, name, distance, total climb and descent, and the elevation profile per kilometre (elevation at each km, gain, loss and average grade). Use it for race simulations on "the route in the editor".',
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    eager_input_streaming: true,
+  },
+  {
+    name: 'list_saved_routes',
+    description:
+      'Lists the athlete\'s saved routes (the route editor\'s library), most recently changed first: id, name, distance, total climb, date of the last change and which one is open in the editor. Use it to find a route by name, then call get_saved_route.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    eager_input_streaming: true,
+  },
+  {
+    name: 'get_saved_route',
+    description:
+      'One saved route by id (from list_saved_routes): name, distance, total climb and descent, and the elevation profile per kilometre (elevation at each km, gain, loss and average grade). Use it for race simulations on a named course.',
+    input_schema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Route id.' } },
+      required: ['id'],
+      additionalProperties: false,
+    },
     eager_input_streaming: true,
   },
 ];

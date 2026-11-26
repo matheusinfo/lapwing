@@ -1,7 +1,8 @@
 /**
- * Shared data model for imported runs. Owned by the app core: screens read
- * these types but should not change them.
+ * Shared data model for imported runs and saved routes. Owned by the app
+ * core: screens read these types but should not change them.
  */
+import type { Coord, LngLat } from '../types';
 
 /** One recorded point of an activity. */
 export interface TrackPoint {
@@ -133,3 +134,51 @@ export const DEFAULT_SETTINGS: AthleteSettings = {
   restingHr: 60,
   hrZoneBounds: [0.6, 0.7, 0.8, 0.9],
 };
+
+// ---- Saved routes (store `routes`) ----
+
+/**
+ * - `routed`: asked from the routing server; ends up as the path, or as a
+ *   straight line when the path is almost the same
+ * - `straight`: a straight line forced by the user (right-click on the line)
+ * - `imported`: geometry from an opened GPX file, kept exactly as it was
+ */
+export type SegmentKind = 'routed' | 'straight' | 'imported';
+
+/**
+ * - `ready`: coords are final
+ * - `pending`: waiting for the routing server; coords are a straight placeholder
+ * - `failed`: routing failed; coords are a straight-line fallback
+ */
+export type SegmentStatus = 'ready' | 'pending' | 'failed';
+
+/** The path between two consecutive waypoints of a route. */
+export interface Segment {
+  from: LngLat;
+  to: LngLat;
+  kind: SegmentKind;
+  status: SegmentStatus;
+  coords: Coord[];
+}
+
+/**
+ * A route from the route editor, kept in the `routes` store. It holds the
+ * editor's state exactly (waypoints and the routed geometry), so opening it
+ * never asks the routing server again.
+ */
+export interface SavedRoute {
+  id: string;
+  /** As typed by the user; empty shows the default name ("Running route"). */
+  name: string;
+  /** `segments[i]` connects `waypoints[i]` and `waypoints[i + 1]`. */
+  waypoints: LngLat[];
+  segments: Segment[];
+  /** Metres, cached from the segments. */
+  distance: number;
+  /** Metres climbed (2 m noise threshold, like the editor's stats); 0 without elevation. */
+  elevationGain: number;
+  /** Epoch ms. */
+  createdAt: number;
+  /** Epoch ms of the last change. */
+  updatedAt: number;
+}

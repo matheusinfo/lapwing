@@ -42,6 +42,7 @@ export const ptBR: Record<MessageKey, string> = {
   dlgDisconnectStrava: 'Desconectar do Strava',
   dlgForgetStrava: 'Esquecer credenciais do Strava',
   dlgReplaceData: 'Substituir todos os dados?',
+  dlgDeleteRoute: 'Excluir rota',
 
   open: 'Abrir GPX',
   export: 'Exportar GPX',
@@ -69,6 +70,20 @@ export const ptBR: Record<MessageKey, string> = {
   gpxReadError: 'Não foi possível ler este arquivo.',
   nothingToExport: 'Desenhe uma rota antes de exportar.',
   dropHint: 'Solte um arquivo GPX para abri-lo',
+
+  // Saved routes (src/screens/routes/library.ts)
+  myRoutes: 'Minhas rotas',
+  newRoute: 'Nova rota',
+  routesClose: 'Fechar a lista',
+  routesEmpty: 'Nenhuma rota salva ainda. Desenhe uma rota ou abra um arquivo GPX: ela é salva aqui automaticamente.',
+  routeInEditor: 'aberta',
+  routeRename: 'Renomear',
+  routeDelete: 'Excluir',
+  confirmDeleteRoute: 'Excluir “{name}”? Isso não pode ser desfeito.',
+  routeNotFound: 'Essa rota não existe mais.',
+  routeDeletedElsewhere: 'Esta rota foi excluída em outro aparelho ou aba.',
+  routeSaveError: 'Não foi possível salvar a rota.',
+  routeDeleteError: 'Não foi possível excluir a rota.',
 
   // Elevation profile under the map (src/screens/routes/profile-panel.ts)
   profileToggle: 'Perfil de elevação',

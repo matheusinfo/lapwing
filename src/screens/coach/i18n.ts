@@ -17,6 +17,8 @@ const en = {
   tool_get_run_details: 'a run',
   tool_get_training_plan: 'your training plan',
   tool_get_current_route: 'the route in the editor',
+  tool_list_saved_routes: 'your saved routes',
+  tool_get_saved_route: 'a saved route',
   toolDone: 'Looked at {what}',
 
   introTitle: 'Your running coach',
@@ -73,6 +75,8 @@ const ptBR: Record<Key, string> = {
   tool_get_run_details: 'uma corrida',
   tool_get_training_plan: 'seu plano de treino',
   tool_get_current_route: 'a rota do editor',
+  tool_list_saved_routes: 'suas rotas salvas',
+  tool_get_saved_route: 'uma rota salva',
   toolDone: 'Consultou {what}',
 
   introTitle: 'Seu treinador de corrida',

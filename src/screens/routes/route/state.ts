@@ -1,27 +1,15 @@
 import type { Coord, LngLat } from '../../../types';
+import type { Segment } from '../../../data/types';
+import { joinSegments } from '../../../data/routes';
 
-/**
- * - `routed`: asked from the routing server; ends up as the path, or as a
- *   straight line when the path is almost the same
- * - `straight`: a straight line forced by the user (right-click on the line)
- * - `imported`: geometry from an opened GPX file, kept exactly as it was
- */
-export type SegmentKind = 'routed' | 'straight' | 'imported';
+// The segment types belong to the data layer (saved routes store them).
+export type { Segment, SegmentKind, SegmentStatus } from '../../../data/types';
 
-/**
- * - `ready`: coords are final
- * - `pending`: waiting for the routing server; coords are a straight placeholder
- * - `failed`: routing failed; coords are a straight-line fallback
- */
-export type SegmentStatus = 'ready' | 'pending' | 'failed';
-
-/** The path between two consecutive waypoints. */
-export interface Segment {
-  from: LngLat;
-  to: LngLat;
-  kind: SegmentKind;
-  status: SegmentStatus;
-  coords: Coord[];
+/** A route made of an imported track, kept exactly as it is (one `imported` segment). */
+export function importedRoute(coords: Coord[]): { waypoints: LngLat[]; segments: Segment[] } {
+  const from: LngLat = [coords[0][0], coords[0][1]];
+  const to: LngLat = [coords[coords.length - 1][0], coords[coords.length - 1][1]];
+  return { waypoints: [from, to], segments: [{ from, to, kind: 'imported', status: 'ready', coords }] };
 }
 
 interface Snapshot {
@@ -87,24 +75,21 @@ export class RouteState {
     this.restore(next);
   }
 
-  /** Replaces the route without recording history (used when restoring a saved route). */
+  /**
+   * Replaces the route and forgets the undo history (opening another route:
+   * undo must never bring back a different route's points).
+   */
   load(waypoints: LngLat[], segments: Segment[]): void {
     this.waypoints = waypoints;
     this.segments = segments;
+    this.undoStack = [];
+    this.redoStack = [];
     this.emit();
   }
 
   /** The whole route as one list of points, without repeated points at the joins. */
   track(): Coord[] {
-    const out: Coord[] = [];
-    for (const seg of this.segments) {
-      for (const c of seg.coords) {
-        const last = out[out.length - 1];
-        if (last && last[0] === c[0] && last[1] === c[1]) continue;
-        out.push(c);
-      }
-    }
-    return out;
+    return joinSegments(this.segments);
   }
 
   private snapshot(): Snapshot {

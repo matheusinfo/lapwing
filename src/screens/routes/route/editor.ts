@@ -185,17 +185,6 @@ export class RouteEditor {
     });
   }
 
-  /** Replaces the route with an imported track, keeping its exact shape. */
-  loadTrack(coords: Coord[]): void {
-    const s = this.state;
-    const from = toLngLat(coords[0]);
-    const to = toLngLat(coords[coords.length - 1]);
-    s.change(() => {
-      s.waypoints = [from, to];
-      s.segments = [{ from, to, kind: 'imported', status: 'ready', coords }];
-    });
-  }
-
   // ---- Helpers ----
 
   /**

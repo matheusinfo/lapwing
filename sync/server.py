@@ -32,7 +32,7 @@ from urllib.parse import parse_qs, urlsplit
 APP = "lapwing-sync"
 PROTOCOL = 1
 PREFIX = "/api/sync"
-STORES = {"activities", "tracks", "plans", "workouts", "settings", "shoes", "goals"}
+STORES = {"activities", "tracks", "plans", "workouts", "settings", "shoes", "goals", "routes"}
 # Never stored here: per-device credentials (the app doesn't send them either).
 LOCAL_ONLY = {("settings", '"strava"')}
 

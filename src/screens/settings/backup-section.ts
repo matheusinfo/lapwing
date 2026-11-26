@@ -31,9 +31,10 @@ const STORE_LABELS: Record<StoreName, BackupKey> = {
   settings: 'storeSettings',
   shoes: 'storeShoes',
   goals: 'storeGoals',
+  routes: 'storeRoutes',
 };
 /** Stores shown in the "what's stored" summary. */
-const SUMMARY_STORES: StoreName[] = ['activities', 'plans', 'workouts', 'goals'];
+const SUMMARY_STORES: StoreName[] = ['activities', 'plans', 'workouts', 'goals', 'routes'];
 
 const ERROR_KEYS: Record<string, BackupKey> = {
   'not-a-backup': 'errNotBackup',

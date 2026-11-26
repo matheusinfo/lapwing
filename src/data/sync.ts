@@ -33,7 +33,16 @@ export const SYNC_PROTOCOL = 1;
 
 const LS_PREFIX = 'lapwing-sync:';
 const DEVICE_KEY = `${LS_PREFIX}device`;
-const CURSOR_KEY = `${LS_PREFIX}cursor`;
+/** The cursor of versions that kept one cursor for every store list. */
+const LEGACY_CURSOR_KEY = `${LS_PREFIX}cursor`;
+/**
+ * The pull cursor, kept per list of stores. A device running an older app
+ * skips changes to stores it doesn't know yet but still moves its cursor past
+ * them, so when an update brings a new store (e.g. `routes`) the cursor starts
+ * over from 0 and everything is read once more, those changes included. An
+ * older tab still open on the same device keeps its own cursor.
+ */
+const cursorKey = () => `${LS_PREFIX}cursor:${[...STORES].sort().join(',')}`;
 const EPOCH_KEY = `${LS_PREFIX}epoch`;
 const OUTBOX_KEY = `${LS_PREFIX}outbox`;
 const LAST_SYNC_KEY = `${LS_PREFIX}last`;
@@ -285,9 +294,10 @@ export class SyncEngine {
     if (this.storage.getItem(EPOCH_KEY) !== status.epoch) {
       // A server we haven't synced with (or one that was reset): send everything, read everything.
       await this.seed();
-      this.storage.setItem(CURSOR_KEY, '0');
+      this.storage.setItem(cursorKey(), '0');
       this.storage.setItem(EPOCH_KEY, status.epoch);
     }
+    this.storage.removeItem(LEGACY_CURSOR_KEY);
     this.setStatus({ state: 'idle' });
     return true;
   }
@@ -379,7 +389,9 @@ export class SyncEngine {
   }
 
   private async pull(): Promise<void> {
-    let cursor = Number(this.storage.getItem(CURSOR_KEY)) || 0;
+    const key = cursorKey();
+    // Missing for this list of stores (a store was added): read from the start.
+    let cursor = Number(this.storage.getItem(key)) || 0;
     for (;;) {
       const page = await this.request<ChangesPage>(
         `/changes?since=${cursor}&device=${encodeURIComponent(this.device)}`,
@@ -388,7 +400,7 @@ export class SyncEngine {
         // The server was reset while we were running: resend everything, read from the start.
         await this.seed();
         this.storage.setItem(EPOCH_KEY, page.epoch);
-        this.storage.setItem(CURSOR_KEY, '0');
+        this.storage.setItem(key, '0');
         this.again = true;
         return;
       }
@@ -401,7 +413,7 @@ export class SyncEngine {
       }
       await applyRemoteChanges(apply);
       cursor = page.next;
-      this.storage.setItem(CURSOR_KEY, String(cursor));
+      this.storage.setItem(key, String(cursor));
       if (!page.more) break;
     }
   }

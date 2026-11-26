@@ -40,6 +40,7 @@ export const en = {
   dlgDisconnectStrava: 'Disconnect Strava',
   dlgForgetStrava: 'Forget Strava credentials',
   dlgReplaceData: 'Replace all data?',
+  dlgDeleteRoute: 'Delete route',
 
   open: 'Open GPX',
   export: 'Export GPX',
@@ -67,6 +68,20 @@ export const en = {
   gpxReadError: "Couldn't read this file.",
   nothingToExport: 'Draw a route before exporting.',
   dropHint: 'Drop a GPX file to open it',
+
+  // Saved routes (src/screens/routes/library.ts)
+  myRoutes: 'My routes',
+  newRoute: 'New route',
+  routesClose: 'Close the list',
+  routesEmpty: 'No saved routes yet. Draw a route or open a GPX file: it is saved here automatically.',
+  routeInEditor: 'open',
+  routeRename: 'Rename',
+  routeDelete: 'Delete',
+  confirmDeleteRoute: 'Delete “{name}”? This can’t be undone.',
+  routeNotFound: 'That route doesn’t exist anymore.',
+  routeDeletedElsewhere: 'This route was deleted on another device or tab.',
+  routeSaveError: 'Couldn’t save the route.',
+  routeDeleteError: 'Couldn’t delete the route.',
 
   // Elevation profile under the map (src/screens/routes/profile-panel.ts)
   profileToggle: 'Elevation profile',

@@ -11,6 +11,7 @@ const en = {
   storeSettings: 'Settings',
   storeShoes: 'Shoes',
   storeGoals: 'Goals',
+  storeRoutes: 'Routes',
   exportTitle: 'Download a backup',
   includeSecrets: 'Include Strava login (tokens and client secret)',
   includeSecretsHint: 'Anyone with the file could access your Strava account. Only include it if you keep the file private.',
@@ -67,6 +68,7 @@ export const tb = defineMessages<Key>({
     storeSettings: 'Configurações',
     storeShoes: 'Tênis',
     storeGoals: 'Metas',
+    storeRoutes: 'Rotas',
     exportTitle: 'Baixar um backup',
     includeSecrets: 'Incluir login do Strava (tokens e chave secreta)',
     includeSecretsHint:
