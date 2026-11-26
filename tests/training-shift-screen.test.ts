@@ -9,6 +9,8 @@ import type { PlannedWorkout, TrainingPlan } from '../src/screens/training/types
 const store: Record<string, { id: string }[]> = {};
 const dataListeners = new Set<(s: string) => void>();
 const toasts: string[] = [];
+/** While set, reads wait for it: the screen's reload is still running. */
+let readGate: Promise<void> | null = null;
 /** Every write, to check that a change is made in one. */
 const writes: { fn: string; puts: string[]; removes: string[] }[] = [];
 
@@ -23,7 +25,10 @@ const putInto = (name: string, values: { id: string }[]) => {
 
 vi.mock('../src/data/db', () => ({
   listActivities: async () => [...((store.activities ?? []) as Activity[])],
-  getAll: async (name: string) => structuredClone(store[name] ?? []),
+  getAll: async (name: string) => {
+    if (readGate) await readGate;
+    return structuredClone(store[name] ?? []);
+  },
   putMany: async (name: string, values: { id: string }[]) => {
     writes.push({ fn: 'putMany', puts: values.map((v) => v.id), removes: [] });
     putInto(name, values);
@@ -128,6 +133,7 @@ beforeAll(() => {
   }
 });
 beforeEach(async () => {
+  readGate = null;
   toasts.length = 0;
   writes.length = 0;
   localStorage.clear();
@@ -285,6 +291,19 @@ describe('undo never overwrites a change made since', () => {
     expect(saved('easy-tue')).toMatchObject({ date: '2026-10-14', title: 'Edited in another tab' });
     expect(writes).toHaveLength(1);
     expect(undoBar().hidden).toBe(true);
+  });
+
+  it('undoes right away, before the screen has reloaded after the move', async () => {
+    let release!: () => void;
+    readGate = new Promise((r) => (release = r));
+    await moveTue();
+    await undo();
+    expect(toasts.at(-1)).toBe('Change undone.');
+    expect(saved('easy-tue')!.date).toBe('2026-10-13');
+    readGate = null;
+    release();
+    await flush();
+    expect(chip('easy-tue').closest('.trn-day')!.getAttribute('data-day')).toBe('2026-10-13');
   });
 
   it('hides the undo bar as soon as a moved workout changes elsewhere', async () => {

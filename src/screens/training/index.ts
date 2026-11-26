@@ -129,7 +129,7 @@ export const mount: ScreenMount = (root) => {
     window.clearTimeout(undoTimer);
     undoTimer = window.setTimeout(hideUndo, UNDO_MS);
   };
-  /** Whether the last move can still be undone with the data loaded: its plan is open and its workouts are as it left them. */
+  /** Whether the data loaded still allow undoing the last move: its plan is open and its workouts are as it left them. */
   const canUndo = (write: ShiftWrite) => {
     const plan = plans.find((p) => p.id === write.before[0].planId);
     return !!plan && !isCompleted(plan) && hasRecords(workouts, recordsAfter(write));
@@ -138,11 +138,10 @@ export const mount: ScreenMount = (root) => {
     const write = undoWrite;
     hideUndo();
     // Not into a plan deleted or completed since.
-    if (!write || !canUndo(write)) {
-      if (write) showToast(t('undoStale'), 'warn');
-      return;
-    }
-    // Checked again as it is written: a change that hasn't reached this tab yet is kept too.
+    const plan = write && plans.find((p) => p.id === write.before[0].planId);
+    if (!write || !plan || isCompleted(plan)) return;
+    // Checked against the database as it is written, not the data loaded here: those may not
+    // show the move yet (its reload still running) or a change made since in another tab or by sync.
     writeIfUnchanged('workouts', recordsAfter(write), write.before).then(
       (done) => (done ? showToast(t('undone')) : showToast(t('undoStale'), 'warn')),
       (err) => {

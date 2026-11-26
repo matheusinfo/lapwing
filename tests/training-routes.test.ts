@@ -259,6 +259,38 @@ describe('leaving the workout dialog through a link', () => {
     expect(location.hash).toBe('#/routes?id=lake');
   });
 
+  it('opens a structured workout directly when nothing changed', async () => {
+    store.workouts.push(
+      wo('sun', '2026-10-18', {
+        kind: 'intervals',
+        routeId: 'hills',
+        distance: 7200,
+        duration: 2400,
+        steps: [
+          { type: 'step', id: 's1', kind: 'warmup', duration: { type: 'time', seconds: 600 } },
+          {
+            type: 'repeat',
+            id: 'r1',
+            times: 6,
+            steps: [
+              { type: 'step', id: 's2', kind: 'active', duration: { type: 'distance', meters: 800 }, target: { type: 'pace', min: 240, max: 250 } },
+              { type: 'step', id: 's3', kind: 'recovery', duration: { type: 'distance', meters: 200 } },
+            ],
+          },
+          { type: 'step', id: 's4', kind: 'cooldown', duration: { type: 'time', seconds: 600 } },
+        ],
+      }),
+    );
+    await changed('workouts');
+    const form = openWorkout('sun');
+    expect((form.elements.namedItem('structured') as HTMLInputElement).checked).toBe(true);
+    routeLink(form).click();
+    expect(document.querySelector('.confirm-modal')).toBeNull();
+    expect(dialog().open).toBe(false);
+    await flush();
+    expect(location.hash).toBe('#/routes?id=hills');
+  });
+
   it('opens directly when a change was undone by hand', async () => {
     const form = openWorkout('tue');
     input(form, 'title').value = 'Changed';
