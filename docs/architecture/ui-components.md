@@ -101,7 +101,7 @@ Cada feature tem seu próprio `esc`, todos com a mesma regra: substitui `< > & '
 | `src/screens/training/view.ts` | sim |
 | `src/screens/history/filter-view.ts` | sim |
 | `src/screens/insights/view.ts` | sim |
-| `src/screens/gear/dialogs.ts` | sim (tela desativada) |
+| `src/screens/gear/dialogs.ts` | sim |
 | `src/screens/settings/strava-section.ts`, `backup-section.ts` | não (local) |
 | `src/gpx/export.ts` (`escapeXml`), `src/screens/activity/export-gpx.ts` | escape XML para GPX |
 | `src/screens/training/export.ts` (`xml`, `icsEscape`) | XML do TCX (remove também caracteres de controle) e texto ICS |

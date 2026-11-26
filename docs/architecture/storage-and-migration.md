@@ -79,7 +79,7 @@ A migração não chama `notify()`.
 
 ## Compatibilidade de backups
 
-Formato completo em [file-formats.md](../reference/file-formats.md#backup-json). O backup sempre inclui todas as `STORES` (inclusive `shoes`, cuja UI está desativada); o cartão de backup só mostra contagens de `SUMMARY_STORES` (`activities`, `plans`, `workouts`, `goals`). Regras de compatibilidade:
+Formato completo em [file-formats.md](../reference/file-formats.md#backup-json). O backup sempre inclui todas as `STORES` (inclusive `shoes`); o cartão de backup só mostra contagens de `SUMMARY_STORES` (`activities`, `plans`, `workouts`, `goals`). Regras de compatibilidade:
 
 | Situação | Resultado |
 |---|---|

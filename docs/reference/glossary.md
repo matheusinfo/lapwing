@@ -60,7 +60,7 @@
 | Casamento | matching (`matchWorkouts`) | Associação automática de uma corrida importada ao treino do dia |
 | Parcial / perdido | partial / missed | Status: corrida < 80 % do alvo / treino passado sem corrida |
 | Meta | goal (`Goal`) | Alvo semanal ou mensal de distância, tempo ou número de corridas |
-| Tênis | shoe (`Shoe`) | Calçado com quilometragem e desgaste; UI atualmente desativada |
+| Tênis | shoe (`Shoe`) | Calçado com quilometragem e desgaste ([features/gear.md](../features/gear.md)) |
 | Trilha (trail) | trail run (`trail-run`) | Tipo de atividade; excluído das previsões |
 
 ## Código e arquitetura

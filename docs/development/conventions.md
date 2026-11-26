@@ -90,7 +90,7 @@ Detalhes em [i18n.md](../architecture/i18n.md).
 | compare | `cmp-` | `.cmp-page` (sem classe no `root`) |
 | insights | `ins-` | `.ins-root` |
 | settings | `set-`, `ap-`, `bk-`, `strava` | por seção |
-| gear (desativada) | `gear-` | `.gear-root` |
+| gear | `gear-` | `.gear-root` |
 
 - A classe de escopo é adicionada ao `root` no `mount` e removida no cleanup.
 - Reaproveite os blocos globais (`.page`, `.card`, `.btn`, `.badge`, `.modal`…).

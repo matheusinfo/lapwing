@@ -161,9 +161,9 @@ npm run dev   # navegue até #/weather nos dois idiomas e nos dois temas
 
 Troque o tema com a tela aberta: ela deve remontar sem vazar gráficos/mapas (o shell chama o cleanup).
 
-## Telas desativadas
+## Desativar uma tela
 
-`src/screens/gear/` (tela de tênis desativada: código mantido, fora do roteador) é um exemplo de tela sem rota. Para reativá-la seria preciso refazer os passos 4 e 5 (`NavId`, `NAV_ITEMS`, `ROUTES` e rótulo `navGear`, que ainda existe nos dicionários globais).
+Para tirar uma tela do menu sem perder dados, remova a entrada de `NavId`, `NAV_ITEMS` e `ROUTES` (passos 4 e 5) e mantenha o código e as stores; caminhos desconhecidos vão para `/today`. A tela de tênis (`src/screens/gear/`) ficou assim por um tempo e foi reativada refazendo esses passos.
 
 ## Veja também
 

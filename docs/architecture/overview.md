@@ -40,9 +40,10 @@ URLs têm a forma `#/<caminho>?<query>`. `:nome` captura um segmento (decodifica
 | `/history` | `history` | `screens/history` |
 | `/compare`, `/compare/:a`, `/compare/:a/:b` | `history` | `screens/compare` |
 | `/insights` | `insights` | `screens/insights` |
+| `/gear` | `gear` | `screens/gear` |
 | `/settings` | `settings` | `screens/settings` |
 
-`NavId = 'today' | 'routes' | 'activity' | 'training' | 'history' | 'insights' | 'settings'`. Caminhos desconhecidos (inclusive o antigo `/gear`) e o endereço vazio vão para `/today`, que também é o destino do logotipo do menu (`index.html`).
+`NavId = 'today' | 'routes' | 'activity' | 'training' | 'history' | 'insights' | 'gear' | 'coach' | 'settings'`. Caminhos desconhecidos e o endereço vazio vão para `/today`, que também é o destino do logotipo do menu (`index.html`).
 
 API exportada:
 
@@ -166,7 +167,7 @@ src/
 │   ├── strava-archive.ts   .zip de exportação da conta do Strava (activities.csv + activities/); carregado sob demanda
 │   ├── zip.ts              leitor de ZIP por fatias do Blob (stored/deflate, ZIP64, CRC-32)
 │   ├── gzip.ts             gunzip/deflate-raw com DecompressionStream
-│   ├── shoes.ts            tênis: CRUD, estatísticas, defaultShoeId() (UI desativada; ainda usado pela importação)
+│   ├── shoes.ts            tênis: CRUD, estatísticas, avisos, tênis padrão na importação (shoeForImport)
 │   ├── strava.ts           OAuth e sincronização com o Strava
 │   └── backup.ts           backup/restauração JSON (+ gzip)
 ├── gpx/
@@ -189,7 +190,7 @@ src/
     ├── history/            tendências, recordes, filtros na URL (his-)
     ├── compare/            duas corridas lado a lado (cmp-)
     ├── insights/           metas, previsões, alertas de sobrecarga (ins-)
-    ├── gear/               tela de tênis desativada (código mantido, fora do roteador)
+    ├── gear/               tênis: quilometragem, desgaste, avisos (gear-)
     └── settings/           aparência (ap-), zonas de treino (zn-), Strava (strava), backup (bk-), página (set-)
 ```
 

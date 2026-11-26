@@ -34,9 +34,9 @@
 | Lógica com DOM (`DOMParser`, `Blob`, storage) | `activity`, `gpx`, `parse-tcx`, `workout-structure`, `workout-export`, `strava`, `legacy-storage`, `theme`, `theme-tokens`, `confirm` | jsdom |
 | Importação com banco simulado | `strava-archive` (CSV, tipos, datas, `sniffFormat`, `importStravaArchive`, `importActivityFiles`) | jsdom |
 | Lógica com banco simulado | `backup`, `gear` | Node |
-| Telas montadas | `activity-screen`, `compare-screen`, `gear-screen`, `history-filters-screen`, `insights-screen`, `backup-section`, `strava-section` | jsdom |
+| Telas montadas | `activity-screen`, `activity-report-shoe`, `compare-screen`, `gear-screen`, `history-filters-screen`, `insights-screen`, `backup-section`, `strava-section` | jsdom |
 
-Os nomes `*-screen.test.ts` nem sempre montam a tela: `history-screen.test.ts` e `training-screen.test.ts` testam funções puras dessas telas. `gear.test.ts` e `gear-screen.test.ts` cobrem a tela de tênis, hoje desativada (fora do roteador), cujo código continua no repositório.
+Os nomes `*-screen.test.ts` nem sempre montam a tela: `history-screen.test.ts` e `training-screen.test.ts` testam funções puras dessas telas. `gear.test.ts` e `gear-screen.test.ts` cobrem a tela de tênis e a regra do tênis padrão (`shoeForImport`); `activity-report-shoe.test.ts` monta só o relatório, com mapa e gráficos trocados por dublês, para testar o seletor de tênis.
 
 ## Padrões de mock
 
@@ -65,7 +65,14 @@ Dicas:
 
 - Use `structuredClone` para não vazar referências entre "banco" e código.
 - Para testar reações a `onDataChange`, guarde os listeners num `Set` do estado hoisted e chame-os manualmente (`compare-screen.test.ts`).
-- Mocks de módulos vizinhos seguem o mesmo padrão, ex.: `vi.mock('../src/data/shoes', () => ({ defaultShoeId: async () => mem.shoe }))` em `strava.test.ts`.
+- Mocks de módulos vizinhos seguem o mesmo padrão. Para manter a lógica real e trocar só o acesso ao banco, use `importOriginal`, como `strava.test.ts` e `strava-archive.test.ts` fazem com o tênis padrão (a regra `shoeForImport` continua real):
+
+  ```ts
+  vi.mock('../src/data/shoes', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../src/data/shoes')>()),
+    defaultShoe: async () => mem.shoe,
+  }));
+  ```
 
 ### Gráficos, mapas e toast
 

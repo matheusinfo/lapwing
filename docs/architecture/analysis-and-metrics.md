@@ -153,7 +153,12 @@ Sessão "dura" (`hardReason`): FC média ≥ início da zona 4 (`hrStarts(settin
 
 ## Tênis
 
-`src/data/shoes.ts` mantém `shoeStats`/`wearStatus` (desgaste = distância ÷ `retireDistance`), mas a UI de tênis está desativada; a importação ainda chama `defaultShoeId()`, que não retorna nada sem tênis cadastrados.
+`src/data/shoes.ts`:
+
+- `shoeStats(shoe, activities, now)`: distância = `startDistance` + corridas com `shoeId`; desgaste = distância ÷ `retireDistance`; pace médio e tempo só das corridas com horário; previsão de aposentadoria pelo ritmo das últimas 8 semanas (`RECENT_WINDOW_DAYS = 56`).
+- `wearStatus`: `ok` < 75%, `worn` de 75% a < 100%, `replace` ≥ 100%, `retired`.
+- `retireWarnings`: tênis em uso com `due` (≥ 100%) ou `near` (≥ 90%), para a tela de tênis e **Hoje** (`screens/gear/warnings.ts` monta o texto).
+- `shoeForImport`: o tênis padrão só vai para `run`/`trail-run` com horário a partir do dia `inUseSince` ([data-model.md](data-model.md#shoe)).
 
 ## Casamento de treinos (`training/matching.ts`)
 

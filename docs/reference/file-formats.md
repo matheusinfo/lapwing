@@ -77,7 +77,7 @@ A tela (`screens/activity/import-page.ts`) aceita no seletor `.gpx,.fit,.tcx,.gz
 
 ### Atividade gerada
 
-`buildActivity(parsed, fileName)`: `name` = nome do arquivo (GPX `<name>`, FIT `sport.name`) ou o nome do arquivo sem pastas, `.gz` e extensão (`displayName`); `startTime` = primeiro timestamp (senão hora da importação, `hasStartTime: false`); `fileName` = nome do arquivo ou caminho dentro do ZIP; `summary` = `computeSummary`. Corridas novas recebem o tênis padrão (`defaultShoeId`). Arquivos soltos são importados com qualquer tipo (inclusive `other`); o filtro de tipos vale só dentro de ZIPs.
+`buildActivity(parsed, fileName)`: `name` = nome do arquivo (GPX `<name>`, FIT `sport.name`) ou o nome do arquivo sem pastas, `.gz` e extensão (`displayName`); `startTime` = primeiro timestamp (senão hora da importação, `hasStartTime: false`); `fileName` = nome do arquivo ou caminho dentro do ZIP; `summary` = `computeSummary`. Corridas novas recebem o tênis padrão quando `shoeForImport` permite (corrida ou trail run com horário, a partir do dia em uso do tênis; ver [data-model.md](../architecture/data-model.md#shoe)). Arquivos soltos são importados com qualquer tipo (inclusive `other`); o filtro de tipos vale só dentro de ZIPs.
 
 ### Repetidas (`findDuplicate`)
 
