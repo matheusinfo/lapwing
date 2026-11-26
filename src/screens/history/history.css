@@ -47,6 +47,27 @@
 .his-root .his-totals .stat dd {
   font-variant-numeric: normal;
 }
+/* Distance has the longest value, in the biggest type ("1,234.56 km"): one
+   column of the grid is too narrow for it, so it takes two (phones: the whole
+   first line, below). Once all seven tiles fit on one line, it gets a column
+   as wide as its value instead. */
+@media (min-width: 641px) {
+  .his-root .his-totals {
+    container: his-totals / inline-size;
+  }
+  .his-root .his-totals .stat.main {
+    grid-column: span 2;
+  }
+}
+/* 7 × 140px tiles + 6 gaps of the global .stat-grid. */
+@container his-totals (min-width: 1040px) {
+  .his-root .his-totals .stat-grid {
+    grid-template-columns: minmax(max-content, 1fr) repeat(6, minmax(0, 1fr));
+  }
+  .his-root .his-totals .stat.main {
+    grid-column: auto;
+  }
+}
 .his-root .his-delta {
   display: block;
   margin-top: 2px;
@@ -263,6 +284,12 @@
   max-width: 100%;
 }
 
+/* Containing block for the hidden header labels (.his-sr, position: absolute):
+   without it they belong to the screen and, beyond the table's last column,
+   make the whole screen scroll sideways instead of only the table. */
+.his-root .his-runs .table-wrap {
+  position: relative;
+}
 .his-root .his-table tbody tr {
   cursor: pointer;
 }
