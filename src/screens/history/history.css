@@ -630,7 +630,6 @@
   }
   .his-root .his-table tbody tr {
     position: relative;
-    padding-left: 30px;
   }
   .his-root .his-table td.his-col-select {
     position: absolute;
@@ -651,8 +650,7 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px 10px;
-    /* Left room for the compare checkbox (positioned above). */
-    padding: 12px 2px 12px 30px;
+    padding: 12px 2px;
     border-bottom: 1px solid var(--line);
   }
   .his-root .his-table tbody tr:hover {
@@ -679,6 +677,12 @@
   .his-root .his-table td.his-col-name {
     grid-column: 1 / 4;
     grid-row: 1;
+  }
+  /* Room for the compare checkbox (positioned above) beside the name and date
+     only: the figures below keep the card's full width, so they aren't cut. */
+  .his-root .his-table td.his-col-name,
+  .his-root .his-table td.his-col-date {
+    padding-left: 28px;
   }
   .his-root .his-table td.his-col-name::before,
   .his-root .his-table td.his-col-type::before,
