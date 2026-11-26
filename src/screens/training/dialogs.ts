@@ -134,7 +134,7 @@ export function openWorkoutDialog(
         <label for="trn-wo-route">${t('fRoute')}</label>
         <div class="trn-route-row">
           <select id="trn-wo-route" name="route">${routeOptions}</select>
-          <a class="btn ghost small trn-route-open" href="#/routes" data-close hidden>${icon('route')}${t('openRoute')}</a>
+          <a class="btn ghost small trn-route-open" href="#/routes" data-leave hidden>${icon('route')}${t('openRoute')}</a>
         </div>
         ${routes.size || routeId ? '' : `<small class="muted">${t('routeNoSaved')}</small>`}
       </div>
@@ -187,7 +187,7 @@ export function openWorkoutDialog(
             t('save'),
             w
               ? `<button class="btn danger" type="button" data-delete>${icon('trash')}${t('delete')}</button>
-                 ${matched ? `<a class="btn ghost" href="#/activity/${encodeURIComponent(matched.id)}" data-close>${t('openRun')}</a>` : ''}`
+                 ${matched ? `<a class="btn ghost" href="#/activity/${encodeURIComponent(matched.id)}" data-leave>${t('openRun')}</a>` : ''}`
               : '',
           )
     }`,
@@ -312,6 +312,36 @@ export function openWorkoutDialog(
   };
   routeSel.addEventListener('change', () => syncRoute(true));
   syncRoute(false);
+
+  // ---- Links out of the dialog (route, run report): unsaved changes are never lost silently ----
+  /** Every control's value, to tell whether anything changed since the dialog opened. */
+  const formState = () =>
+    JSON.stringify(
+      [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')]
+        .filter((el) => el !== templateSel)
+        .map((el) => (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value)),
+    );
+  const openedState = formState();
+  form.querySelectorAll<HTMLAnchorElement>('a[data-leave]').forEach((link) =>
+    link.addEventListener('click', async (e) => {
+      // Opened in a new tab or window: this form stays as it is.
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (readOnly || formState() === openedState) {
+        ctx.dialog.close(); // And the link opens as usual.
+        return;
+      }
+      e.preventDefault();
+      const ok = await confirmDialog({
+        title: t('unsavedTitle'),
+        message: t('confirmLeaveUnsaved'),
+        confirmLabel: t('discardAndOpen'),
+        tone: 'danger',
+      });
+      if (!ok || !form.isConnected) return;
+      ctx.dialog.close();
+      location.hash = link.getAttribute('href')!;
+    }),
+  );
 
   /** The workout as entered, or null after showing what's wrong. */
   const collect = (): PlannedWorkout | null => {

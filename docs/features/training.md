@@ -36,7 +36,7 @@ Para editar, clique no treino. Na edição aparecem também **Situação** e **C
 **Rota do treino.** Vai correr num percurso que você desenhou em **Rotas** (o longão no parque, o percurso da prova)? Escolha-o em **Rota**. A lista mostra as rotas de **Minhas rotas**, da mais recente para a mais antiga, com o nome e a distância; **Nenhuma** tira a rota do treino.
 
 - Se o treino ainda não tem **Distância**, ela é preenchida com a distância da rota. Uma distância que você digitou nunca é trocada.
-- Ao lado da escolha aparece **Abrir rota**, que abre o percurso no editor de **Rotas**.
+- Ao lado da escolha aparece **Abrir rota**, que abre o percurso no editor de **Rotas**. Se você mudou algo no formulário e ainda não salvou, o app pergunta antes (**Descartar alterações?**): **Cancelar** volta ao formulário (clique em **Salvar** primeiro para manter as mudanças) e **Descartar e abrir** abre a rota sem salvar. O mesmo vale para **Abrir relatório da corrida**. Sem mudanças, o link abre direto; aberto numa nova aba (Ctrl/⌘ + clique), o formulário fica como está.
 - Na semana, o treino ganha um pequeno ícone de rota depois do tipo (passe o mouse sobre ele para ver o nome). Na tela **Hoje**, o treino do dia mostra **Abrir rota** com o nome e a distância ([today.md](today.md)).
 - Renomeou ou mudou a rota? O treino mostra o nome e a distância novos. Excluiu a rota? O treino continua igual, só que sem rota; ao editar o treino, aparece **Rota excluída** (salvar mantém assim, escolha **Nenhuma** ou outra rota para trocar). Se a rota voltar (por exemplo, quando chega pela [sincronização](settings/sync.md)), o treino volta a mostrá-la.
 - Sem rotas salvas, aparece **Nenhuma rota salva ainda: desenhe uma em Rotas.** Veja [Rotas](routes.md#ligar-uma-rota-a-um-treino).

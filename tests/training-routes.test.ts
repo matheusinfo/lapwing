@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SavedRoute } from '../src/data/types';
+import type { Activity, SavedRoute } from '../src/data/types';
 import type { PlannedWorkout, TrainingPlan } from '../src/screens/training/types';
+import { answerConfirm } from './helpers/confirm';
 
 // ---- In-memory stand-ins for IndexedDB, Chart.js and toasts ----
 
@@ -9,7 +10,7 @@ const store: Record<string, { id: string }[]> = {};
 const dataListeners = new Set<(s: string) => void>();
 
 vi.mock('../src/data/db', () => ({
-  listActivities: async () => [],
+  listActivities: async () => [...(store.activities ?? [])],
   getAll: async (name: string) => structuredClone(store[name] ?? []),
   get: async (name: string, id: string) => structuredClone((store[name] ?? []).find((x) => x.id === id)),
   put: async (name: string, value: { id: string }) => {
@@ -76,6 +77,7 @@ beforeAll(() => {
 beforeEach(async () => {
   localStorage.clear();
   store.plans = [plan];
+  store.activities = [];
   store.routes = [route('lake', 'Lake loop', 10234, 10), route('hills', 'Hill | repeats', 6000, 20), route('anon', '  ', 3000, 5)];
   store.workouts = [
     wo('tue', '2026-10-13', { routeId: 'lake' }),
@@ -220,6 +222,85 @@ describe('workout dialog', () => {
     await changed('routes');
     const form = openWorkout('thu');
     expect(form.querySelector('.trn-route-field small')!.textContent).toBe('No saved routes yet: draw one in Routes.');
+  });
+});
+
+describe('leaving the workout dialog through a link', () => {
+  const dialog = () => root.querySelector<HTMLDialogElement>('.trn-dialog')!;
+  const routeLink = (form: HTMLFormElement) => form.querySelector<HTMLAnchorElement>('.trn-route-open')!;
+
+  it('opens the route right away when nothing changed', async () => {
+    const form = openWorkout('tue');
+    routeLink(form).click();
+    expect(document.querySelector('.confirm-modal')).toBeNull();
+    expect(dialog().open).toBe(false);
+    await flush(); // The link is followed as usual.
+    expect(location.hash).toBe('#/routes?id=lake');
+  });
+
+  it('asks before discarding a new workout that was typed in', async () => {
+    root.querySelector<HTMLElement>('[data-action="add-workout"]')!.click();
+    const form = root.querySelector<HTMLFormElement>('.trn-dialog form')!;
+    input(form, 'title').value = 'Tempo by the lake';
+    select(form, 'lake');
+    routeLink(form).click();
+    const asked = await answerConfirm(false);
+    expect(asked.title).toBe('Discard changes?');
+    expect(asked.message).toContain('not saved');
+    // Cancel: the form stays as it was, and nothing is opened.
+    expect(dialog().open).toBe(true);
+    expect(input(form, 'title').value).toBe('Tempo by the lake');
+    expect(location.hash).toBe(`#/training?week=${WEEK}`);
+
+    routeLink(form).click();
+    await answerConfirm(true);
+    await flush();
+    expect(dialog().open).toBe(false);
+    expect(location.hash).toBe('#/routes?id=lake');
+  });
+
+  it('opens directly when a change was undone by hand', async () => {
+    const form = openWorkout('tue');
+    input(form, 'title').value = 'Changed';
+    input(form, 'title').value = '';
+    routeLink(form).click();
+    expect(document.querySelector('.confirm-modal')).toBeNull();
+    expect(dialog().open).toBe(false);
+    await flush();
+    expect(location.hash).toBe('#/routes?id=lake');
+  });
+
+  it('asks the same on the link to the run report', async () => {
+    const run = {
+      id: 'thu-run',
+      name: 'Run',
+      type: 'run',
+      startTime: new Date(2026, 9, 15, 7).getTime(),
+      hasStartTime: true,
+      fileName: 'x.gpx',
+      importedAt: 0,
+      summary: { distance: 8000, elapsedTime: 2880, movingTime: 2880, avgPace: 360, elevationGain: 0, elevationLoss: 0, has: { time: true, ele: false, hr: false, cad: false, temp: false, power: false }, bounds: [[0, 0], [0, 0]] },
+    } as Activity;
+    store.activities = [run as unknown as { id: string }];
+    await changed('activities');
+    const form = openWorkout('thu');
+    const runLink = form.querySelector<HTMLAnchorElement>('a[href="#/activity/thu-run"]')!;
+    form.querySelector<HTMLTextAreaElement>('[name="description"]')!.value = 'Felt good';
+    runLink.click();
+    await answerConfirm(true);
+    await flush();
+    expect(dialog().open).toBe(false);
+    expect(location.hash).toBe('#/activity/thu-run');
+  });
+
+  it('leaves the form open when the link opens in a new tab', async () => {
+    const form = openWorkout('tue');
+    input(form, 'title').value = 'Changed';
+    routeLink(form).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+    expect(document.querySelector('.confirm-modal')).toBeNull();
+    expect(dialog().open).toBe(true);
+    expect(input(form, 'title').value).toBe('Changed');
+    await flush(); // jsdom follows the link in this window.
   });
 });
 
