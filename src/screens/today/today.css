@@ -333,6 +333,26 @@
   min-width: 0;
 }
 
+/* ---- Shoes ---- */
+
+.tdy-root .tdy-shoe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tdy-root .tdy-shoe {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+.tdy-root .tdy-shoe .badge {
+  flex: none;
+}
+
 /* ---- Goals ---- */
 
 .tdy-root .tdy-goals {

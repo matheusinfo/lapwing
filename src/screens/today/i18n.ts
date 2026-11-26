@@ -63,6 +63,12 @@ const en = {
   rpeAsk: 'How did it feel? Rate the effort (RPE)',
   rpeValue: 'Effort (RPE): {n}/10',
   openReport: 'Open report',
+
+  // Shoes near or past their retire distance
+  shoesTitle: 'Shoes',
+  shoeDue: 'Replace',
+  shoeNear: 'Wearing out',
+  openShoes: 'Open shoes',
 };
 
 const ptBR: Record<keyof typeof en, string> = {
@@ -128,6 +134,11 @@ const ptBR: Record<keyof typeof en, string> = {
   rpeAsk: 'Como foi? Registre o esforço (PSE)',
   rpeValue: 'Esforço (PSE): {n}/10',
   openReport: 'Abrir relatório',
+
+  shoesTitle: 'Tênis',
+  shoeDue: 'Trocar',
+  shoeNear: 'Desgastando',
+  openShoes: 'Ver tênis',
 };
 
 export type TodayKey = keyof typeof en;

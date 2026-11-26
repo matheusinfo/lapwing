@@ -2,7 +2,8 @@ import '../training/training.css';
 import './today.css';
 import type { ScreenMount } from '../../app/screen';
 import { getAll, getSettings, listActivities, onDataChange } from '../../data/db';
-import { DEFAULT_SETTINGS, type Activity, type AthleteSettings } from '../../data/types';
+import { retireWarnings } from '../../data/shoes';
+import { DEFAULT_SETTINGS, type Activity, type AthleteSettings, type Shoe } from '../../data/types';
 import { onLangChange } from '../../i18n';
 import type { Goal } from '../insights/goals';
 import { loadActivePlan } from '../training/active-plan';
@@ -12,11 +13,11 @@ import type { PlannedWorkout, TrainingPlan } from '../training/types';
 import { workoutTitle } from '../training/view';
 import { goalsToday, lastRun, planDay, readiness } from './calc';
 import { t } from './i18n';
-import { goalsCard, header, lastRunCard, readinessCard, welcome, workoutCard } from './view';
+import { goalsCard, header, lastRunCard, readinessCard, shoesCard, welcome, workoutCard } from './view';
 
 /** How often to check whether the day changed while the screen stays open. */
 const DAY_CHECK_MS = 60_000;
-const STORES = new Set(['activities', 'settings', 'plans', 'workouts', 'goals']);
+const STORES = new Set(['activities', 'settings', 'plans', 'workouts', 'goals', 'shoes']);
 
 /** Home screen: today's workout, how training is going, goals and the last run. */
 export const mount: ScreenMount = (root) => {
@@ -27,6 +28,7 @@ export const mount: ScreenMount = (root) => {
   let plans: TrainingPlan[] = [];
   let workouts: PlannedWorkout[] = [];
   let goals: Goal[] = [];
+  let shoes: Shoe[] = [];
   let loaded = false;
   let failed = false;
   let disposed = false;
@@ -36,15 +38,20 @@ export const mount: ScreenMount = (root) => {
   async function load(): Promise<void> {
     const id = ++loadId;
     try {
-      const [a, s, p, w, g] = await Promise.all([
+      const [a, s, p, w, g, sh] = await Promise.all([
         listActivities(),
         getSettings(),
         getAll<TrainingPlan>('plans'),
         getAll<PlannedWorkout>('workouts'),
         getAll<Goal>('goals'),
+        // Optional: the shoe warning must never keep the screen from loading.
+        getAll<Shoe>('shoes').catch((err) => {
+          console.warn('Today: could not load shoes', err);
+          return [] as Shoe[];
+        }),
       ]);
       if (disposed || id !== loadId) return;
-      [activities, settings, plans, workouts, goals] = [a, s, p, w, g];
+      [activities, settings, plans, workouts, goals, shoes] = [a, s, p, w, g, sh];
       failed = false;
     } catch (err) {
       console.error('Today: could not load data', err);
@@ -78,6 +85,7 @@ export const mount: ScreenMount = (root) => {
             ${readinessCard(readiness(activities, settings, now))}
             ${goalsCard(goalsToday(goals, activities, now))}
             ${lastRunCard(run, run && plan?.workoutOfRun.get(run.id), settings, today)}
+            ${shoesCard(retireWarnings(shoes, activities, now))}
           </div>
         </div>
       </div>`;

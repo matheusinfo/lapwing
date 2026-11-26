@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS, type Activity } from '../src/data/types';
+import { DEFAULT_SETTINGS, type Activity, type Shoe } from '../src/data/types';
 import type { Goal } from '../src/screens/insights/goals';
 import type { PlannedWorkout, TrainingPlan } from '../src/screens/training/types';
 
@@ -11,14 +11,25 @@ const db = vi.hoisted(() => ({
   plans: [] as unknown[],
   workouts: [] as unknown[],
   goals: [] as unknown[],
+  shoes: [] as unknown[] | 'fail',
   listeners: new Set<(store: string) => void>(),
 }));
 
 vi.mock('../src/data/db', () => ({
   listActivities: async () => [...db.activities].sort((a, b) => b.startTime - a.startTime),
   getSettings: async () => ({ ...DEFAULT_SETTINGS }),
-  getAll: async (store: string) =>
-    store === 'plans' ? [...db.plans] : store === 'workouts' ? [...db.workouts] : store === 'goals' ? [...db.goals] : [],
+  getAll: async (store: string) => {
+    if (store === 'shoes' && db.shoes === 'fail') throw new Error('blocked');
+    return store === 'plans'
+      ? [...db.plans]
+      : store === 'workouts'
+        ? [...db.workouts]
+        : store === 'goals'
+          ? [...db.goals]
+          : store === 'shoes'
+            ? [...(db.shoes as unknown[])]
+            : [];
+  },
   onDataChange: (fn: (store: string) => void) => {
     db.listeners.add(fn);
     return () => db.listeners.delete(fn);
@@ -105,6 +116,7 @@ beforeEach(() => {
   db.plans = [];
   db.workouts = [];
   db.goals = [];
+  db.shoes = [];
   downloads.length = 0;
   document.body.innerHTML = '<div id="toast"></div><main></main>';
   root = document.querySelector('main')!;
@@ -206,6 +218,42 @@ describe('today screen', () => {
     expect(last.textContent).toContain('yesterday');
     expect(last.textContent).toContain('Effort (RPE): 6/10');
     expect(root.querySelector('.tdy-all-good')).not.toBeNull();
+  });
+
+  it('warns about shoes at or near their retire distance, and only then', async () => {
+    const shoe = (id: string, extra: Partial<Shoe> = {}): Shoe => ({
+      id, name: id, startDistance: 0, retireDistance: 700_000, createdAt: 0, ...extra,
+    });
+    db.activities = [run(NOW - DAY, 10, { shoeId: 'due' })];
+    db.shoes = [shoe('fine', { startDistance: 300_000 })];
+    cleanup = mount(root, {});
+    await loaded();
+    expect(root.querySelector('.tdy-shoes')).toBeNull();
+
+    db.shoes = [
+      shoe('fine', { startDistance: 300_000 }),
+      shoe('due', { name: 'Pegasus <40>', startDistance: 690_000, isDefault: true }),
+      shoe('near', { name: 'Trail pair', startDistance: 650_000 }),
+      shoe('retired', { startDistance: 800_000, retiredAt: 1 }),
+    ];
+    for (const fn of db.listeners) fn('shoes');
+    await vi.waitFor(() => expect(root.querySelector('.tdy-shoes')).not.toBeNull());
+    const items = [...root.querySelectorAll<HTMLElement>('.tdy-shoe')];
+    expect(items.map((li) => li.dataset.shoeId)).toEqual(['due', 'near']);
+    expect(items[0].querySelector('.badge.bad')!.textContent).toBe('Replace');
+    expect(items[0].innerHTML).toContain('Pegasus &lt;40&gt; reached 700 km of 700 km: time to retire it.');
+    expect(items[1].textContent).toContain('Trail pair is at 650 km of 700 km: 50 km to go.');
+    expect(root.querySelector('.tdy-shoes a.tdy-more')!.getAttribute('href')).toBe('#/gear');
+  });
+
+  it('still loads when the shoes cannot be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    db.activities = [run(NOW - DAY, 8)];
+    db.shoes = 'fail';
+    cleanup = mount(root, {});
+    await loaded();
+    expect(root.querySelector('.tdy-last')).not.toBeNull();
+    expect(root.querySelector('.tdy-shoes')).toBeNull();
   });
 
   it('shows goals and the most severe alert', async () => {

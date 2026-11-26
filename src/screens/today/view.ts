@@ -1,5 +1,6 @@
 /** HTML builders for the Today screen. All user text goes through esc(). */
 import { trimpFromSummary } from '../../data/metrics';
+import type { RetireWarning } from '../../data/shoes';
 import type { Activity, AthleteSettings } from '../../data/types';
 import { formatDistance, formatDuration, formatNumber, formatPace } from '../../format';
 import { getLang } from '../../i18n';
@@ -8,6 +9,7 @@ import { t as ti, type InsightsKey } from '../insights/i18n';
 import { alertParams, formatMetric, SEVERITY } from '../insights/view';
 import { addDays, dateToMs } from '../training/dates';
 import { isRunning } from '../training/export';
+import { warningText } from '../gear/warnings';
 import { t as tt } from '../training/i18n';
 import type { WorkoutResult } from '../training/matching';
 import { durationText, stepKindLabel, targetText as stepTarget } from '../training/structure';
@@ -269,6 +271,28 @@ export function goalsCard(goals: GoalToday[]): string {
     <section class="card tdy-goals-card" aria-labelledby="tdy-goals-title">
       <h2 class="card-title" id="tdy-goals-title">${t('goalsTitle')}</h2>
       ${body}
+    </section>`;
+}
+
+// ---- Shoes ----
+
+/** Shoes in use at or near their retire distance; nothing when every pair is fine. */
+export function shoesCard(warnings: RetireWarning[]): string {
+  if (!warnings.length) return '';
+  const items = warnings
+    .map(
+      (w) => `
+        <li class="tdy-shoe" data-shoe-id="${esc(w.shoe.id)}">
+          <span class="badge ${w.level === 'due' ? 'bad' : 'warn'}">${t(w.level === 'due' ? 'shoeDue' : 'shoeNear')}</span>
+          <span>${esc(warningText(w))}</span>
+        </li>`,
+    )
+    .join('');
+  return `
+    <section class="card tdy-shoes" aria-labelledby="tdy-shoes-title">
+      <h2 class="card-title" id="tdy-shoes-title">${t('shoesTitle')}</h2>
+      <ul class="tdy-shoe-list">${items}</ul>
+      <a class="tdy-more" href="#/gear">${t('openShoes')}${icon('arrow')}</a>
     </section>`;
 }
 
