@@ -77,7 +77,7 @@ async function install(): Promise<void> {
   // `no-cache`: revalidate with the server, never take an older copy from the HTTP cache.
   await cache.addAll(PRECACHE.map((path) => new Request(new URL(path, SCOPE).href, { cache: 'no-cache' })));
   // A deploy during the install could have brought another build's index.html.
-  const html = await (await cache.match(INDEX_URL))?.text();
+  const html = await (await cache.match(INDEX_URL, { ignoreVary: true }))?.text();
   if (!html || !indexAssets(html, SCOPE).every((url) => PRECACHE_URLS.has(url))) {
     await caches.delete(CURRENT);
     throw new Error('Lapwing: index.html belongs to another build, install cancelled');
@@ -124,7 +124,7 @@ async function cleanUp(): Promise<void> {
     const cache = await caches.open(name);
     for (const assets of pages) {
       if (!assets.length) continue;
-      const hits = await Promise.all(assets.map((url) => cache.match(url)));
+      const hits = await Promise.all(assets.map((url) => cache.match(url, { ignoreVary: true })));
       if (hits.every(Boolean)) {
         keep.add(name);
         break;
@@ -174,18 +174,20 @@ async function navigate(request: Request): Promise<Response> {
   const timeout = new Promise<'timeout'>((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS, 'timeout'));
   const first = await Promise.race([network, timeout]);
   if (first !== 'timeout' && usableNavigation(first)) return first!;
-  const cached = await caches.match(INDEX_URL, { cacheName: CURRENT });
+  const cached = await caches.match(INDEX_URL, { cacheName: CURRENT, ignoreVary: true });
   if (cached) return cached;
   return (await network) ?? Response.error();
 }
 
 /** This build's precache, then an older one still kept for an open page, then the network. */
 async function fromPrecache(request: Request): Promise<Response> {
-  const own = await caches.match(request, { cacheName: CURRENT });
+  // Precache entries are unique URLs: a `Vary` header (e.g. `Vary: Origin` from the host)
+  // must not make the page's crossorigin requests miss them offline.
+  const own = await caches.match(request, { cacheName: CURRENT, ignoreVary: true });
   if (own) return own;
   for (const name of await caches.keys()) {
     if (!name.startsWith(NAMES.precache) || name === CURRENT) continue;
-    const hit = await caches.match(request, { cacheName: name });
+    const hit = await caches.match(request, { cacheName: name, ignoreVary: true });
     if (hit) return hit;
   }
   return fetch(request);
