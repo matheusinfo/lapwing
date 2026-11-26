@@ -7,6 +7,7 @@ import {
   filtersFromQuery,
   filtersToQuery,
   hasAnyFilter,
+  NO_SHOE,
   parseDateInput,
   parseKmInput,
   parsePaceInput,
@@ -14,7 +15,8 @@ import {
   workoutKindsByActivity,
   type RunFilters,
 } from '../src/screens/history/filters';
-import { togglePreset } from '../src/screens/history/filter-view';
+import { filterChips, panelHtml, shoeFilterLabel, togglePreset, withoutGroup } from '../src/screens/history/filter-view';
+import { t as th } from '../src/screens/history/i18n';
 import type { PlannedWorkout, TrainingPlan, WorkoutKind } from '../src/screens/training/types';
 
 const at = (y: number, m: number, d: number, h = 7) => new Date(y, m - 1, d, h).getTime();
@@ -117,6 +119,12 @@ describe('applyFilters', () => {
     expect(ids(applyFilters([a, b, c], f({ dateFrom: '2026-10-02', dateTo: '2026-10-03' })))).toEqual([c.id]);
   });
 
+  it('filters by shoe, with "no shoe"', () => {
+    expect(ids(applyFilters(all, f({ shoeIds: ['s1'] })))).toEqual([long.id]);
+    expect(ids(applyFilters(all, f({ shoeIds: ['s2', NO_SHOE] })))).toEqual([short.id, tempo.id, untimed.id]);
+    expect(applyFilters(all, f({ shoeIds: ['deleted'] }))).toEqual([]);
+  });
+
   it('combines filters with the name search', () => {
     expect(ids(applyFilters(all, f({ query: 'run', distanceMin: 5000 })))).toEqual([long.id]);
     expect(ids(applyFilters(all, f({ query: 'TEMPO', hrMin: 0 })))).toEqual([]);
@@ -131,9 +139,9 @@ describe('filter counts', () => {
     expect(hasAnyFilter(f({ query: '  ' }))).toBe(false);
     expect(
       activeFilterCount(
-        f({ distanceMin: 1, distanceMax: 2, paceMax: 300, hrMin: 0, activityTypes: ['run'], workoutKinds: ['race'], dateTo: '2026-01-01' }),
+        f({ distanceMin: 1, distanceMax: 2, paceMax: 300, hrMin: 0, activityTypes: ['run'], workoutKinds: ['race'], dateTo: '2026-01-01', shoeIds: ['s1'] }),
       ),
-    ).toBe(6);
+    ).toBe(7);
   });
 });
 
@@ -152,8 +160,10 @@ describe('query string', () => {
       workoutKinds: ['long', 'unplanned'],
       dateFrom: '2026-01-01',
       dateTo: '2026-10-31',
+      shoeIds: ['3f2a-uuid', NO_SHOE],
     });
     const q = filtersToQuery(filters);
+    expect(q.get('s')).toBe('3f2a-uuid,none');
     expect(q.get('dmin')).toBe('15');
     expect(q.get('dmax')).toBe('21.098');
     expect(q.get('pmin')).toBe('270');
@@ -164,8 +174,8 @@ describe('query string', () => {
 
   it('writes nothing for empty filters and ignores bad values', () => {
     expect(filtersToQuery(emptyFilters()).toString()).toBe('');
-    const back = filtersFromQuery(new URLSearchParams('range=4w&dmin=abc&pmax=-3&t=run,bike&k=nope,race&from=2026-1-1&hmin='));
-    expect(back).toEqual({ ...emptyFilters(), activityTypes: ['run'], workoutKinds: ['race'] });
+    const back = filtersFromQuery(new URLSearchParams('range=4w&dmin=abc&pmax=-3&t=run,bike&k=nope,race&from=2026-1-1&hmin=&s=,<b>,ok,ok'));
+    expect(back).toEqual({ ...emptyFilters(), activityTypes: ['run'], workoutKinds: ['race'], shoeIds: ['ok'] });
   });
 });
 
@@ -209,6 +219,32 @@ describe('presets and chips', () => {
     const replaced = togglePreset(f({ distanceMax: 10000 }), 'long');
     expect(replaced.distanceMin).toBe(15000);
     expect(replaced.distanceMax).toBeUndefined();
+  });
+});
+
+describe('shoe filter view', () => {
+  const shoes = [
+    { id: 's1', name: 'Pegasus <40>' },
+    { id: 's2', name: 'Old pair', retiredAt: 1 },
+  ];
+
+  it('labels shoes, retired ones, deleted ones and "no shoe" in chips', () => {
+    // Node tests run in the default language: compare with the dictionary.
+    expect(shoeFilterLabel('s2', shoes)).toBe(th('shoeRetired', { name: 'Old pair' }));
+    const chips = filterChips(f({ shoeIds: ['s1', 'gone', NO_SHOE] }), shoes);
+    expect(chips).toEqual([
+      { id: 'shoe', label: th('chipShoe', { list: ['Pegasus <40>', th('shoeUnknown'), th('shoeNone')].join(', ') }) },
+    ]);
+    expect(withoutGroup(f({ shoeIds: ['s1'], activityTypes: ['run'] }), 'shoe')).toEqual(f({ activityTypes: ['run'] }));
+  });
+
+  it('shows the shoe field only when there are shoes (or a shoe is chosen), escaped', () => {
+    expect(panelHtml(emptyFilters(), { hasPlans: false, shoes: [] })).not.toContain('data-filter-shoe');
+    const html = panelHtml(f({ shoeIds: ['s1'] }), { hasPlans: false, shoes });
+    const values = [...html.matchAll(/data-filter-shoe="([^"]+)"( checked)?/g)].map((m) => `${m[1]}${m[2] ? '*' : ''}`);
+    expect(values).toEqual(['s1*', 's2', NO_SHOE]);
+    expect(html).toContain('Pegasus &lt;40&gt;');
+    expect(panelHtml(f({ shoeIds: ['gone'] }), { hasPlans: false })).toContain('data-filter-shoe="gone" checked');
   });
 });
 

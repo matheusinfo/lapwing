@@ -214,6 +214,33 @@ describe('history filters panel', () => {
     expect($('.his-chip').textContent).toContain('Workout: Unplanned');
   });
 
+  it('filters by shoe from the panel and from a link, and follows shoe changes', async () => {
+    await open();
+    expect(root.querySelector('[data-filter-shoe]')).toBeNull(); // no shoes yet
+
+    store.shoes = [{ id: 'shoe1', name: 'Pegasus', startDistance: 0, retireDistance: 700_000, createdAt: 0 }];
+    dataListeners.forEach((fn) => fn('shoes'));
+    await flush();
+    check('[data-filter-shoe="shoe1"]');
+    expect(rowIds()).toEqual(['long']);
+    expect(location.hash).toBe('#/history?s=shoe1');
+    expect($('.his-chip').textContent).toContain('Shoe: Pegasus');
+    check('[data-filter-shoe="shoe1"]', false);
+    check('[data-filter-shoe="none"]');
+    expect(rowIds()).toEqual(['easy', 'tempo']);
+    expect($('.his-chip').textContent).toContain('Shoe: No shoe');
+    unmount!();
+    root.remove();
+
+    // The "See runs" link of the Shoes screen.
+    await open('#/history?range=all&s=shoe1');
+    expect(rowIds()).toEqual(['long']);
+    expect($<HTMLInputElement>('[data-filter-shoe="shoe1"]').checked).toBe(true);
+    click('[data-remove-filter="shoe"]');
+    expect(rowIds()).toHaveLength(3);
+    expect(location.hash).toBe('#/history?range=all');
+  });
+
   it('shows a clear-all action when nothing matches', async () => {
     await open('#/history?dmin=100&q=run');
     expect(rowIds()).toEqual([]);

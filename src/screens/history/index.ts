@@ -2,7 +2,7 @@ import './history.css';
 import type { ScreenMount } from '../../app/screen';
 import { currentPath, currentQuery, navigate } from '../../app/router';
 import { deleteActivity, getAll, getSettings, listActivities, onDataChange, type StoreName } from '../../data/db';
-import { DEFAULT_SETTINGS, type Activity, type AthleteSettings } from '../../data/types';
+import { DEFAULT_SETTINGS, type Activity, type AthleteSettings, type Shoe } from '../../data/types';
 import { formatDate, formatDistance, formatDuration, formatNumber, formatPace } from '../../format';
 import { getLang, onLangChange, t as tg } from '../../i18n';
 import { showToast } from '../../ui/toast';
@@ -151,6 +151,7 @@ export const mount: ScreenMount = (root) => {
   let filters: RunFilters = filtersFromQuery(currentQuery());
   let plans: TrainingPlan[] = [];
   let workouts: PlannedWorkout[] = [];
+  let shoes: Shoe[] = [];
   let kindOf = new Map<string, WorkoutKind>();
   let panelOpen = false;
   /** Runs ticked for comparison, in the order they were picked. */
@@ -176,8 +177,9 @@ export const mount: ScreenMount = (root) => {
       return [] as T[];
     });
 
-  /** Plans and workouts: optional extras for the workout-kind filter. */
-  const loadExtras = () => Promise.all([safeAll<TrainingPlan>('plans'), safeAll<PlannedWorkout>('workouts')]);
+  /** Plans, workouts and shoes: optional extras for the workout-kind and shoe filters. */
+  const loadExtras = () =>
+    Promise.all([safeAll<TrainingPlan>('plans'), safeAll<PlannedWorkout>('workouts'), safeAll<Shoe>('shoes')]);
 
   const computeKinds = () => {
     kindOf = workoutKindsByActivity(plans, workouts, activities, todayDate());
@@ -186,7 +188,7 @@ export const mount: ScreenMount = (root) => {
   async function reload(): Promise<void> {
     const id = ++loadId;
     extrasId++; // Supersedes any extras-only reload in flight.
-    let extras: Awaited<ReturnType<typeof loadExtras>> = [[], []];
+    let extras: Awaited<ReturnType<typeof loadExtras>> = [[], [], []];
     try {
       [activities, settings, extras] = await Promise.all([listActivities(), getSettings(), loadExtras()]);
     } catch (err) {
@@ -194,18 +196,18 @@ export const mount: ScreenMount = (root) => {
       activities = [];
     }
     if (disposed || id !== loadId) return;
-    [plans, workouts] = extras;
+    [plans, workouts, shoes] = extras;
     computeKinds();
     loaded = true;
     renderAll();
   }
 
-  /** Training plans changed: only the runs section depends on them. */
+  /** Training plans or shoes changed: only the runs section depends on them. */
   async function reloadExtras(): Promise<void> {
     const id = ++extrasId;
     const extras = await loadExtras();
     if (disposed || id !== extrasId) return;
-    [plans, workouts] = extras;
+    [plans, workouts, shoes] = extras;
     computeKinds();
     syncPanel();
     renderTable();
@@ -512,7 +514,7 @@ export const mount: ScreenMount = (root) => {
     scroller.scrollLeft = scroller.scrollWidth;
   }
 
-  const panelOptions = () => ({ hasPlans: workouts.length > 0 });
+  const panelOptions = () => ({ hasPlans: workouts.length > 0, shoes });
 
   /** Rebuilds the filter panel from `filters` (after presets, chips, URL changes). */
   function syncPanel(): void {
@@ -534,7 +536,7 @@ export const mount: ScreenMount = (root) => {
       .querySelector('#his-filter-toggle')
       ?.setAttribute('aria-label', n ? t('filtersWithCount', { n }) : t('filters'));
     const chips = root.querySelector('#his-filter-chips');
-    if (chips) chips.innerHTML = chipsHtml(filterChips(filters));
+    if (chips) chips.innerHTML = chipsHtml(filterChips(filters, shoes));
   }
 
   function renderCompareBar(): void {
@@ -839,6 +841,9 @@ export const mount: ScreenMount = (root) => {
       const on = checked('data-filter-kind');
       filters = { ...filters, workoutKinds: WORKOUT_FILTERS.filter((x) => on.has(x)) };
       filtersChanged();
+    } else if (el instanceof HTMLInputElement && el.dataset.filterShoe) {
+      filters = { ...filters, shoeIds: [...checked('data-filter-shoe')] };
+      filtersChanged();
     }
   });
 
@@ -861,7 +866,7 @@ export const mount: ScreenMount = (root) => {
 
   const stopData = onDataChange((store) => {
     if (store === 'activities' || store === 'settings') void reload();
-    else if (store === 'plans' || store === 'workouts') void reloadExtras();
+    else if (store === 'plans' || store === 'workouts' || store === 'shoes') void reloadExtras();
   });
   const stopLang = onLangChange(() => renderAll());
 

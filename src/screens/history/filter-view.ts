@@ -2,11 +2,12 @@
  * HTML builders for the History run filters: the panel, active-filter chips,
  * the filtered totals and the comparison bar. Event wiring lives in index.ts.
  */
-import type { ActivityType } from '../../data/types';
+import type { ActivityType, Shoe } from '../../data/types';
 import { formatDistance, formatDuration, formatNumber, formatPace, formatDate } from '../../format';
 import type { Totals } from './aggregate';
 import {
   ACTIVITY_TYPES,
+  NO_SHOE,
   RANGE_GROUPS,
   WORKOUT_FILTERS,
   type RangeGroup,
@@ -36,7 +37,7 @@ export const WORKOUT_LABEL: Record<WorkoutFilter, HistoryKey> = {
 };
 
 /** Chip / group ids that can be removed one by one. */
-export type FilterGroupId = RangeGroup | 'type' | 'workout' | 'date';
+export type FilterGroupId = RangeGroup | 'type' | 'workout' | 'date' | 'shoe';
 
 /** Copy of `f` without one filter group. */
 export function withoutGroup(f: RunFilters, id: FilterGroupId): RunFilters {
@@ -47,6 +48,7 @@ export function withoutGroup(f: RunFilters, id: FilterGroupId): RunFilters {
     delete next[range.max];
   } else if (id === 'type') next.activityTypes = [];
   else if (id === 'workout') next.workoutKinds = [];
+  else if (id === 'shoe') next.shoeIds = [];
   else if (id === 'date') {
     delete next.dateFrom;
     delete next.dateTo;
@@ -173,6 +175,30 @@ function rangeText(min: number | undefined, max: number | undefined, show: (v: n
 
 export interface PanelOptions {
   hasPlans: boolean;
+  /** Every shoe (in use and retired), for the shoe filter. */
+  shoes?: Pick<Shoe, 'id' | 'name' | 'retiredAt'>[];
+}
+
+/** Label of a shoe filter value (plain text): its name, "No shoe" or "Deleted shoe". */
+export function shoeFilterLabel(id: string, shoes: Pick<Shoe, 'id' | 'name' | 'retiredAt'>[] = []): string {
+  if (id === NO_SHOE) return t('shoeNone');
+  const shoe = shoes.find((s) => s.id === id);
+  if (!shoe) return t('shoeUnknown');
+  return shoe.retiredAt ? t('shoeRetired', { name: shoe.name }) : shoe.name;
+}
+
+/** Shoe filter: in use first, then retired, then "No shoe"; a chosen id that no longer exists stays to be unticked. */
+function shoeField(f: RunFilters, shoes: Pick<Shoe, 'id' | 'name' | 'retiredAt'>[]): string {
+  if (!shoes.length && !f.shoeIds.length) return '';
+  const ordered = [...shoes.filter((s) => !s.retiredAt), ...shoes.filter((s) => s.retiredAt)].map((s) => s.id);
+  const gone = f.shoeIds.filter((id) => id !== NO_SHOE && !shoes.some((s) => s.id === id));
+  const ids = [...ordered, ...gone, NO_SHOE];
+  return `<fieldset class="his-fieldset his-wide-field">
+      <legend>${t('filterShoe')}</legend>
+      <div class="his-checks">${ids
+        .map((id) => checkChip('data-filter-shoe', esc(id), esc(shoeFilterLabel(id, shoes)), f.shoeIds.includes(id)))
+        .join('')}</div>
+    </fieldset>`;
 }
 
 function rangeField(f: RunFilters, g: (typeof RANGE_GROUPS)[number]): string {
@@ -248,6 +274,7 @@ export function panelHtml(f: RunFilters, opts: PanelOptions): string {
         </div>
       </fieldset>
       ${workout}
+      ${shoeField(f, opts.shoes ?? [])}
     </div>`;
 }
 
@@ -259,7 +286,7 @@ export interface Chip {
 }
 
 /** One chip per active filter group (labels are plain text; escape before use in HTML). */
-export function filterChips(f: RunFilters): Chip[] {
+export function filterChips(f: RunFilters, shoes: Pick<Shoe, 'id' | 'name' | 'retiredAt'>[] = []): Chip[] {
   const chips: Chip[] = [];
   for (const g of RANGE_GROUPS) {
     const min = f[g.min], max = f[g.max];
@@ -289,6 +316,9 @@ export function filterChips(f: RunFilters): Chip[] {
           ? t('atLeast', { v: show(f.dateFrom) })
           : t('atMost', { v: show(f.dateTo!) });
     chips.push({ id: 'date', label: t('chipDate', { range }) });
+  }
+  if (f.shoeIds.length) {
+    chips.push({ id: 'shoe', label: t('chipShoe', { list: f.shoeIds.map((id) => shoeFilterLabel(id, shoes)).join(', ') }) });
   }
   return chips;
 }

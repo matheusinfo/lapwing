@@ -39,14 +39,19 @@ export interface RunFilters {
   /** Inclusive local dates "YYYY-MM-DD". */
   dateFrom?: string;
   dateTo?: string;
+  /** Shoe ids, or NO_SHOE for activities without one. Empty = any shoe. */
+  shoeIds: string[];
 }
+
+/** Shoe filter value for activities without a shoe. */
+export const NO_SHOE = 'none';
 
 export interface FilterContext {
   /** Activity id → kind of the planned workout it was matched to. */
   kindOf?: Map<string, WorkoutKind>;
 }
 
-export const emptyFilters = (): RunFilters => ({ query: '', activityTypes: [], workoutKinds: [] });
+export const emptyFilters = (): RunFilters => ({ query: '', activityTypes: [], workoutKinds: [], shoeIds: [] });
 
 /** Numeric range groups: filter fields and their URL keys. */
 export const RANGE_GROUPS = [
@@ -98,6 +103,7 @@ export function applyFilters(activities: Activity[], f: RunFilters, ctx: FilterC
   const groups = RANGE_GROUPS.filter((g) => groupActive(f, g));
   const types = f.activityTypes.length ? new Set(f.activityTypes) : null;
   const kinds = f.workoutKinds.length ? new Set(f.workoutKinds) : null;
+  const shoes = f.shoeIds.length ? new Set(f.shoeIds) : null;
   return searchByName(activities, f.query).filter((a) => {
     for (const g of groups) {
       const v = metricOf(a, g.id);
@@ -105,6 +111,7 @@ export function applyFilters(activities: Activity[], f: RunFilters, ctx: FilterC
     }
     if (types && !types.has(a.type)) return false;
     if (kinds && !kinds.has(workoutFilterOf(a, ctx))) return false;
+    if (shoes && !shoes.has(a.shoeId ?? NO_SHOE)) return false;
     if (f.dateFrom || f.dateTo) {
       const day = dayKey(a.startTime);
       if (f.dateFrom && day < f.dateFrom) return false;
@@ -120,6 +127,7 @@ export function activeFilterCount(f: RunFilters): number {
   if (f.activityTypes.length) n++;
   if (f.workoutKinds.length) n++;
   if (f.dateFrom || f.dateTo) n++;
+  if (f.shoeIds.length) n++;
   return n;
 }
 
@@ -128,7 +136,7 @@ export const hasAnyFilter = (f: RunFilters) => activeFilterCount(f) > 0 || f.que
 // ---- URL query ----
 
 /** Keys this module writes; anything else in the query (e.g. `range`) is left alone. */
-export const FILTER_KEYS = ['q', 'dmin', 'dmax', 'pmin', 'pmax', 'emin', 'emax', 'hmin', 'hmax', 't', 'k', 'from', 'to'];
+export const FILTER_KEYS = ['q', 'dmin', 'dmax', 'pmin', 'pmax', 'emin', 'emax', 'hmin', 'hmax', 't', 'k', 'from', 'to', 's'];
 
 const round = (v: number, digits: number) => String(Number(v.toFixed(digits)));
 
@@ -147,6 +155,7 @@ export function filtersToQuery(f: RunFilters): URLSearchParams {
   if (f.workoutKinds.length) p.set('k', f.workoutKinds.join(','));
   if (f.dateFrom) p.set('from', f.dateFrom);
   if (f.dateTo) p.set('to', f.dateTo);
+  if (f.shoeIds.length) p.set('s', f.shoeIds.join(','));
   return p;
 }
 
@@ -174,6 +183,8 @@ export function filtersFromQuery(p: URLSearchParams): RunFilters {
   const from = p.get('from'), to = p.get('to');
   if (isDate(from)) f.dateFrom = from;
   if (isDate(to)) f.dateTo = to;
+  // Shoe ids are app-generated (UUID-like); anything else is dropped.
+  f.shoeIds = [...new Set((p.get('s') ?? '').split(',').filter((id) => /^[\w-]{1,64}$/.test(id)))];
   return f;
 }
 
