@@ -24,7 +24,7 @@ settings/
 ├── README.md       — este índice
 ├── appearance.md   — tema Sistema, Claro ou Escuro e o botão de tema do menu
 ├── zones.md        — zonas de FC e de pace: editar, calcular pelas corridas, voltar ao padrão
-├── sync.md         — sincronização entre aparelhos pelo servidor do Lapwing (opcional)
+├── sync.md         — sincronização entre aparelhos pelo servidor do Lapwing (opcional), inclusive rotas salvas
 ├── strava.md       — criar o app de API, conectar, sincronizar e resolver problemas
 └── backup.md       — baixar backup (com ou sem login do Strava) e restaurar (adicionar ou substituir)
 ```

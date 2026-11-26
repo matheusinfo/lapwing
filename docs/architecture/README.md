@@ -11,9 +11,9 @@
 docs/architecture/
 ├── README.md                    este índice
 ├── overview.md                  shell, roteador por hash, telas lazy, ScreenMount, notificações, mapa de módulos
-├── data-model.md                stores do IndexedDB, todos os tipos, unidades, DB_VERSION
-├── storage-and-migration.md     chaves de localStorage/sessionStorage, migração Route Maker → Lapwing, backups
-├── routing-engine.md            editor de rotas: RouteState, segmentos, RoutingQueue, BRouter, snapping, undo
+├── data-model.md                stores do IndexedDB (inclusive routes), todos os tipos, unidades, DB_VERSION
+├── storage-and-migration.md     chaves de localStorage/sessionStorage, migrações (Route Maker → Lapwing, rascunho → rotas salvas), backups
+├── routing-engine.md            editor de rotas: RouteState, segmentos, RoutingQueue, BRouter, snapping, undo, gravação na store routes
 ├── analysis-and-metrics.md      resumo, tempo em movimento, melhores esforços, zonas, TRIMP, previsões, alertas
 ├── i18n.md                      dicionários global e por tela, defineMessages, translateDom, onLangChange
 ├── theming.md                   tokens CSS, data-theme, script inicial, API de theme.ts, rebuild de gráficos/mapas

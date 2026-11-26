@@ -17,11 +17,12 @@ Lapwing is made for people who run for fun, for their health or to set new recor
 | | Screen | What it's for |
 |---|---|---|
 | ☀️ | **Today** | The home screen: today's workout (with its steps and a file for your watch), how your training is going, your goals and your last run, at a glance. |
-| 🗺️ | **Routes** | Draw a route by clicking on the map. Lapwing follows streets and trails on its own, shows the distance and the climb, and works out how long it will take at your pace. Then just export it to your watch (GPX). |
+| 🗺️ | **Routes** | Draw a route by clicking on the map. Lapwing follows streets and trails on its own, shows the distance and the climb, and works out how long it will take at your pace. Then just export it to your watch (GPX). Every route is kept in **My routes** (and reaches your other devices with the sync server). |
 | 📈 | **Analysis** | Import your runs (GPX, FIT or TCX files from Strava, Garmin or any other watch) and get a full report: map, pace, heart rate, per-km splits and your best efforts. Want to bring everything at once? Drop in your whole Strava account archive, no subscription needed. |
-| 📅 | **Training** | Build a plan for your next race, or let Lapwing generate one. It automatically checks off the workouts you've already done and exports the plan to your calendar or your watch. |
+| 📅 | **Training** | Build a plan for your next race, or let Lapwing generate one. It automatically checks off the workouts you've already done and exports the plan to your calendar or your watch. Missed a few days? Shift the rest of the plan in one go, or drag a workout to another day. |
 | 📊 | **History** | See how much you ran each week, how your pace is evolving, your records and a calendar with all your running days. You can filter by distance, pace, climb and more. |
 | ⚖️ | **Compare** | Put two runs side by side and find out where you were faster. |
+| 👟 | **Shoes** | Track how many kilometres each pair has, including the ones from before the app, and get a heads-up when a shoe is close to its limit. Runs imported from the day a shoe went into use are tagged with your default shoe. |
 | 💬 | **Coach** | Chat with a coach (Claude) that knows your runs, your plan and your zones: ask questions, review workouts and simulate races. Optional: needs the coach server with an Anthropic API key. |
 | 🎯 | **Insights** | Set weekly or monthly goals, get an estimate of your 5K, 10K, half marathon and marathon times, and get a warning when you're training too much. |
 | ⚙️ | **Settings** | Choose a light or dark theme, connect Strava (if you want; requires a Strava subscription) and back up your data. |

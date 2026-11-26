@@ -17,11 +17,12 @@ O Lapwing foi feito para quem corre por prazer, por saúde ou para bater recorde
 | | Tela | Para que serve |
 |---|---|---|
 | ☀️ | **Hoje** | A tela inicial: o treino de hoje (com as etapas e o arquivo para o relógio), como está o seu treino, suas metas e a última corrida, num relance. |
-| 🗺️ | **Rotas** | Desenhe um percurso clicando no mapa. O Lapwing segue ruas e trilhas sozinho, mostra a distância e a subida, e calcula quanto tempo você vai levar no seu ritmo. Depois é só exportar para o relógio (GPX). |
+| 🗺️ | **Rotas** | Desenhe um percurso clicando no mapa. O Lapwing segue ruas e trilhas sozinho, mostra a distância e a subida, e calcula quanto tempo você vai levar no seu ritmo. Depois é só exportar para o relógio (GPX). Toda rota fica guardada em **Minhas rotas** (e chega aos outros aparelhos com o servidor de sincronização). |
 | 📈 | **Análise** | Importe suas corridas (arquivos GPX, FIT ou TCX do Strava, Garmin ou outro relógio) e veja um relatório completo: mapa, ritmo, batimentos, parciais por km e seus melhores tempos. Quer trazer tudo de uma vez? Solte o arquivo completo da sua conta do Strava, mesmo sem assinatura. |
-| 📅 | **Treinos** | Monte um plano para a sua próxima prova, ou peça para o Lapwing gerar um. Ele marca sozinho os treinos que você já fez e exporta o plano para o calendário ou para o relógio. |
+| 📅 | **Treinos** | Monte um plano para a sua próxima prova, ou peça para o Lapwing gerar um. Ele marca sozinho os treinos que você já fez e exporta o plano para o calendário ou para o relógio. Perdeu uns dias? Empurre o resto do plano de uma vez, ou arraste um treino para outro dia. |
 | 📊 | **Histórico** | Veja quanto você correu por semana, como seu ritmo evolui, seus recordes e um calendário com todos os seus dias de corrida. Dá para filtrar por distância, ritmo, subida e mais. |
 | ⚖️ | **Comparar** | Coloque duas corridas lado a lado e descubra onde você foi mais rápido. |
+| 👟 | **Tênis** | Acompanhe quantos quilômetros cada par já tem, inclusive os de antes do app, e seja avisado quando um tênis estiver perto do limite. As corridas importadas a partir do dia em que o tênis entrou em uso recebem o tênis padrão. |
 | 💬 | **Treinador** | Converse com um treinador (Claude) que conhece suas corridas, seu plano e suas zonas: tire dúvidas, avalie treinos e simule provas. Opcional: precisa do servidor do treinador com uma chave da API da Anthropic. |
 | 🎯 | **Metas** | Crie metas semanais ou mensais, veja uma estimativa do seu tempo nos 5 km, 10 km, meia e maratona, e receba avisos quando estiver treinando demais. |
 | ⚙️ | **Ajustes** | Escolha tema claro ou escuro, conecte o Strava (se quiser; exige assinatura do Strava) e faça backup dos seus dados. |

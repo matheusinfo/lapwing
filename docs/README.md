@@ -38,12 +38,13 @@ docs/
 ├── features/                          — guia de cada tela (linguagem simples)
 │   ├── README.md                      — índice do ramo
 │   ├── today.md                       — Hoje: tela inicial com o treino do dia, forma e alertas, metas e última corrida
-│   ├── routes.md                      — Rotas: desenhar percursos e exportar GPX
+│   ├── routes.md                      — Rotas: desenhar percursos, Minhas rotas (rotas salvas) e exportar GPX
 │   ├── analysis.md                    — Análise: importar corridas (GPX, FIT, TCX, .zip do Strava) e ler o relatório
 │   ├── training.md                    — Treinos: planos, treinos estruturados e exportação
 │   ├── history.md                     — Histórico: tendências, recordes e filtros
 │   ├── compare.md                     — Comparar: duas corridas lado a lado
 │   ├── insights.md                    — Metas: metas, previsões de prova e alertas de carga
+│   ├── gear.md                        — Tênis: quilometragem, desgaste, tênis padrão e aviso de troca
 │   ├── coach.md                       — Treinador: chat com o Claude sobre seus treinos (servidor coach/ com chave de API)
 │   └── settings/                      — Ajustes
 │       ├── README.md                  — índice do ramo
@@ -57,7 +58,7 @@ docs/
 │   ├── README.md                      — índice do ramo
 │   ├── overview.md                    — shell, roteador, telas e árvore de src/
 │   ├── data-model.md                  — stores do IndexedDB, tipos e unidades
-│   ├── storage-and-migration.md       — chaves de armazenamento e migração Route Maker → Lapwing
+│   ├── storage-and-migration.md       — chaves de armazenamento e migrações (Route Maker → Lapwing, rascunho → rotas salvas)
 │   ├── routing-engine.md              — editor de rotas: estado, fila do BRouter e encaixe
 │   ├── analysis-and-metrics.md        — resumos, melhores esforços, TRIMP, previsões e alertas
 │   ├── i18n.md                        — traduções em português e inglês

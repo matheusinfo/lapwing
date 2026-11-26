@@ -25,12 +25,13 @@ Os nomes de botões aparecem em **negrito**, exatamente como estão no app em po
 features/
 ├── README.md       — este índice
 ├── today.md        — Hoje: tela inicial com o treino do dia, forma e alertas, metas e a última corrida
-├── routes.md       — Rotas: desenhar percursos no mapa e exportar GPX
+├── routes.md       — Rotas: desenhar percursos no mapa, guardar em Minhas rotas e exportar GPX
 ├── analysis.md     — Análise: importar corridas (GPX, FIT, TCX ou o .zip do Strava) e ler o relatório de cada uma
 ├── training.md     — Treinos: planos, treinos estruturados, ligação com corridas e exportação
 ├── history.md      — Histórico: totais, tendências, recordes, calendário e filtros
 ├── compare.md      — Comparar: duas corridas lado a lado
 ├── insights.md     — Metas: metas, previsões de prova e alertas de carga
+├── gear.md         — Tênis: quilometragem, desgaste, tênis padrão e aviso de troca
 ├── coach.md        — Treinador: chat com o Claude sobre seus treinos, dúvidas e simulação de prova
 └── settings/       — Ajustes: aparência, zonas de treino, Strava e backup
     ├── README.md
@@ -51,6 +52,7 @@ features/
 | **Histórico** | `#/history` | [history.md](history.md) |
 | (a partir de Histórico ou Análise) | `#/compare/<a>/<b>` | [compare.md](compare.md) |
 | **Metas** | `#/insights` | [insights.md](insights.md) |
+| **Tênis** | `#/gear` | [gear.md](gear.md) |
 | **Treinador** | `#/coach` | [coach.md](coach.md) |
 | **Ajustes** | `#/settings` | [settings/](settings/README.md) |
 
@@ -61,6 +63,7 @@ features/
 - [Histórico — sua evolução ao longo do tempo](history.md)
 - [Comparar — duas corridas lado a lado](compare.md)
 - [Metas — metas, previsões e alertas](insights.md)
+- [Tênis — quilometragem e hora de trocar](gear.md)
 - [Treinador — converse sobre seus treinos](coach.md)
 - [Ajustes — aparência, zonas de treino, Strava e backup](settings/README.md)
 
