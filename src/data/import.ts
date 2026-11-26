@@ -5,8 +5,8 @@ import { gunzip, isGzip } from './gzip';
 import { parseActivityGpx, type ParsedActivity } from './parse-activity';
 import { parseActivityFit } from './parse-fit';
 import { parseActivityTcx } from './parse-tcx';
-import { defaultShoeId, isRunType } from './shoes';
-import type { Activity, ActivityType, TrackPoint } from './types';
+import { defaultShoe, shoeForImport } from './shoes';
+import type { Activity, ActivityType, Shoe, TrackPoint } from './types';
 import { ZipError } from './zip';
 
 /**
@@ -179,9 +179,14 @@ export function findDuplicate(
 /** Gives the browser a chance to paint and handle input between activities. */
 export const yieldToLoop = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-/** Saves a new activity with the default shoe for runs. Returns false when the database refused it. */
-export async function saveImported(activity: Activity, points: TrackPoint[], shoeId: string | undefined): Promise<boolean> {
-  if (shoeId && isRunType(activity.type)) activity.shoeId = shoeId;
+/**
+ * Saves a new activity, tagged with the default shoe when `shoeForImport`
+ * allows it (a run from the shoe's in-use day on). Returns false when the
+ * database refused it.
+ */
+export async function saveImported(activity: Activity, points: TrackPoint[], shoe: Shoe | undefined): Promise<boolean> {
+  const shoeId = shoeForImport(shoe, activity);
+  if (shoeId) activity.shoeId = shoeId;
   try {
     await saveActivity(activity, points);
     return true;
@@ -209,7 +214,7 @@ function mayBeActivity(b: Uint8Array): boolean {
  * Files are handled one by one and each new activity is saved right away, so
  * a cancelled import keeps what it saved. A file is skipped as a duplicate
  * when the same activity already exists (`findDuplicate`). New runs get the
- * default shoe.
+ * default shoe if they started on or after its in-use day (`shoeForImport`).
  */
 export async function importActivityFiles(files: File[], opts: ImportOptions = {}): Promise<ImportResult> {
   const { signal, onProgress } = opts;
@@ -233,7 +238,7 @@ export async function importActivityFiles(files: File[], opts: ImportOptions = {
   }
 
   if (plain.length) {
-    const [existing, shoeId] = await Promise.all([listActivities(), defaultShoeId()]);
+    const [existing, shoe] = await Promise.all([listActivities(), defaultShoe()]);
     let done = 0;
     for (const file of plain) {
       if (plain.length > 1) onProgress?.({ phase: 'import', done, total: plain.length });
@@ -257,7 +262,7 @@ export async function importActivityFiles(files: File[], opts: ImportOptions = {
         result.failed.push({ fileName: file.name, code: 'duplicate', existingId: dup.id });
         continue;
       }
-      if (!(await saveImported(activity, points, shoeId))) {
+      if (!(await saveImported(activity, points, shoe))) {
         result.failed.push({ fileName: file.name, code: 'save' });
         continue;
       }

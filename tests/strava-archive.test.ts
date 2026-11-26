@@ -18,6 +18,8 @@ const h = vi.hoisted(() => {
     activities: [] as Activity[],
     tracks: new Map<string, TrackPoint[]>(),
     shoe: 'shoe-1' as string | undefined,
+    /** In-use day of the default shoe; undefined = its `createdAt` (1970). */
+    inUseSince: undefined as string | undefined,
     failSave: false,
     nextId: 0,
     line,
@@ -33,9 +35,13 @@ vi.mock('../src/data/db', () => ({
   },
   newId: () => `id-${++h.nextId}`,
 }));
-vi.mock('../src/data/shoes', () => ({
-  defaultShoeId: async () => h.shoe,
-  isRunType: (t: string) => t === 'run' || t === 'trail-run',
+// Only the stored default shoe is faked: the in-use rule (`shoeForImport`) is the real one.
+vi.mock('../src/data/shoes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/data/shoes')>()),
+  defaultShoe: async () =>
+    h.shoe
+      ? { id: h.shoe, name: 'Shoe', startDistance: 0, retireDistance: 700_000, createdAt: 0, isDefault: true, inUseSince: h.inUseSince }
+      : undefined,
 }));
 // The real FIT/TCX parsers are written elsewhere: these read a JSON spec from synthetic files.
 vi.mock('../src/data/parse-fit', async () => {
@@ -62,6 +68,7 @@ vi.mock('../src/data/parse-tcx', async () => {
 
 import { parseActivityFit } from '../src/data/parse-fit';
 import { importActivityFiles, importGpxFiles, sniffFormat } from '../src/data/import';
+import { localDay } from '../src/data/shoes';
 import {
   importStravaArchive,
   mapStravaType,
@@ -135,6 +142,7 @@ beforeEach(() => {
   h.activities = [];
   h.tracks.clear();
   h.shoe = 'shoe-1';
+  h.inUseSince = undefined;
   h.failSave = false;
   h.nextId = 0;
   fitMock.mockClear();
@@ -295,6 +303,18 @@ describe('importStravaArchive', () => {
     expect(progress.at(-1)).toEqual({ phase: 'import', done: 7, total: 7 });
   });
 
+  it('gives the default shoe only to runs from its in-use day on', async () => {
+    h.inUseSince = localDay(T(6)); // A new shoe: the archive goes back further.
+    const r = await importStravaArchive(ptArchive());
+    const shoeOf = Object.fromEntries(r.imported.map((a) => [a.name, a.shoeId]));
+    expect(shoeOf).toEqual({
+      Rodagem: undefined, // Before the shoe went into use.
+      'Volta no parque': undefined, // A walk.
+      Serra: 'shoe-1', // On the in-use day.
+      'Arquivo solto': 'shoe-1',
+    });
+  });
+
   it('skips activities already imported (by Strava id, then by start and distance)', async () => {
     await importStravaArchive(ptArchive());
     fitMock.mockClear();
@@ -453,6 +473,33 @@ describe('importActivityFiles', () => {
     ]);
     expect(progress).toContain(6); // the plain files
     expect(progress).toContain(7); // the archive
+  });
+
+  it('tags plain files with the default shoe from its in-use day on, never walks or undated files', async () => {
+    // Local times, so the day boundary holds in any time zone.
+    const local = (day: number, hour: number) => new Date(2026, 9, day, hour).getTime();
+    h.inUseSince = '2026-10-05';
+    const files = [
+      new File([fit({ start: local(4, 22), km: 2 })], 'antes.fit'),
+      new File([fit({ start: local(5, 0), km: 2 })], 'mesmo-dia.fit'),
+      new File([fit({ start: local(6, 7), km: 2 })], 'depois.fit'),
+      new File([fit({ start: local(7, 7), km: 2, type: 'walk' })], 'caminhada.fit'),
+      new File([gpx('Sem horário', undefined, 2)], 'sem-horario.gpx'),
+    ];
+    const r = await importActivityFiles(files);
+    expect(r.imported.map((a) => [a.fileName, a.shoeId])).toEqual([
+      ['antes.fit', undefined],
+      ['mesmo-dia.fit', 'shoe-1'],
+      ['depois.fit', 'shoe-1'],
+      ['caminhada.fit', undefined],
+      ['sem-horario.gpx', undefined],
+    ]);
+    expect(h.activities.find((a) => a.fileName === 'depois.fit')!.shoeId).toBe('shoe-1');
+
+    // Without a default shoe nothing is tagged.
+    h.shoe = undefined;
+    const none = await importActivityFiles([new File([fit({ start: local(8, 7), km: 2 })], 'outra.fit')]);
+    expect(none.imported[0].shoeId).toBeUndefined();
   });
 
   it('reports invalid files and keeps importGpxFiles working', async () => {

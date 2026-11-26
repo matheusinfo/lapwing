@@ -1,6 +1,6 @@
 /**
  * Shoe storage helpers (store `shoes`) and pure mileage/wear statistics.
- * Importers call `defaultShoeId()` to tag new runs.
+ * Importers call `defaultShoe()` and `shoeForImport()` to tag new runs.
  */
 import { get, getAll, listActivities, put, putMany, remove } from './db';
 import type { Activity, ActivityType, Shoe } from './types';
@@ -20,10 +20,30 @@ export const listShoes = () => getAll<Shoe>('shoes');
 
 export const getShoe = (id: string) => get<Shoe>('shoes', id);
 
-/** Id of the shoe marked as default (and not retired), if any. */
-export async function defaultShoeId(): Promise<string | undefined> {
+/** The shoe marked as default (and not retired), if any. */
+export async function defaultShoe(): Promise<Shoe | undefined> {
   const shoes = await listShoes();
-  return shoes.find((s) => s.isDefault && !s.retiredAt)?.id;
+  return shoes.find((s) => s.isDefault && !s.retiredAt);
+}
+
+/** Id of the shoe marked as default (and not retired), if any. */
+export const defaultShoeId = async () => (await defaultShoe())?.id;
+
+/** Local day "YYYY-MM-DD" from which the shoe is in use: `inUseSince`, else the day it was added. */
+export const inUseSince = (shoe: Shoe) => shoe.inUseSince ?? localDay(shoe.createdAt);
+
+/**
+ * The shoe an imported activity gets: the default shoe, for a run or trail
+ * run with a start time from the file that starts on or after the shoe's
+ * in-use day. Older runs (e.g. years of a Strava archive) get none, since the
+ * shoe's earlier mileage is already in its `startDistance`.
+ */
+export function shoeForImport(
+  shoe: Shoe | undefined,
+  activity: Pick<Activity, 'type' | 'startTime' | 'hasStartTime'>,
+): string | undefined {
+  if (!shoe || shoe.retiredAt || !isRunType(activity.type) || !activity.hasStartTime) return undefined;
+  return localDay(activity.startTime) >= inUseSince(shoe) ? shoe.id : undefined;
 }
 
 /** Saves a shoe. When it is the default, any other default loses the flag (at most one default). */
@@ -105,10 +125,16 @@ export interface ShoeStats {
   projectedRetireAt?: number;
 }
 
+/** Wear (distance ÷ retire distance) from which a shoe is "wearing out". */
+export const WORN_WEAR = 0.75;
+/** Wear from which a shoe in use gets a "close to its limit" warning. */
+export const NEAR_RETIRE_WEAR = 0.9;
+
+/** `replace` once the shoe reaches its retire distance. */
 export function wearStatus(wear: number, retired = false): ShoeStatus {
   if (retired) return 'retired';
-  if (wear > 1) return 'replace';
-  if (wear >= 0.75) return 'worn';
+  if (wear >= 1) return 'replace';
+  if (wear >= WORN_WEAR) return 'worn';
   return 'ok';
 }
 
@@ -155,6 +181,25 @@ export function shoeStats(shoe: Shoe, activities: Activity[], now = Date.now()):
     recentDailyDistance,
     projectedRetireAt,
   };
+}
+
+export interface RetireWarning {
+  shoe: Shoe;
+  stats: ShoeStats;
+  /** `due`: reached its retire distance; `near`: at NEAR_RETIRE_WEAR or more. */
+  level: 'due' | 'near';
+}
+
+/** Shoes in use that reached, or are close to, their retire distance: due first, most worn first. */
+export function retireWarnings(shoes: Shoe[], activities: Activity[], now = Date.now()): RetireWarning[] {
+  const out: RetireWarning[] = [];
+  for (const shoe of shoes) {
+    if (shoe.retiredAt) continue;
+    const stats = shoeStats(shoe, activities, now);
+    if (stats.wear >= 1) out.push({ shoe, stats, level: 'due' });
+    else if (stats.wear >= NEAR_RETIRE_WEAR) out.push({ shoe, stats, level: 'near' });
+  }
+  return out.sort((a, b) => b.stats.wear - a.stats.wear);
 }
 
 /** Local calendar day "YYYY-MM-DD" of a timestamp. */

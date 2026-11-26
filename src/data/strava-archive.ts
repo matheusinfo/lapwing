@@ -25,8 +25,8 @@ import {
   type ImportOptions,
   type ImportResult,
 } from './import';
-import { defaultShoeId } from './shoes';
-import type { Activity, ActivityType } from './types';
+import { defaultShoe } from './shoes';
+import type { Activity, ActivityType, Shoe } from './types';
 import { openZip, ZipError, type ZipArchive, type ZipEntry } from './zip';
 
 // ---- CSV ----
@@ -339,7 +339,8 @@ function planWork(zip: ZipArchive, rows: CsvActivity[] | null, prefix: string): 
 interface Context {
   zip: ZipArchive;
   existing: Activity[];
-  shoeId: string | undefined;
+  /** The default shoe; `saveImported` decides which runs get it. */
+  shoe: Shoe | undefined;
   strava: boolean;
   result: ImportResult;
 }
@@ -403,7 +404,7 @@ async function importItem({ row, entry }: WorkItem, ctx: Context): Promise<boole
     fail('duplicate', dup.id);
     return true;
   }
-  if (!(await saveImported(activity, points, ctx.shoeId))) {
+  if (!(await saveImported(activity, points, ctx.shoe))) {
     fail('save');
     return true;
   }
@@ -439,8 +440,8 @@ export async function importStravaArchive(file: Blob, opts: ImportOptions = {}):
   const { rows, prefix } = await readCsv(zip);
   const { items, strava } = planWork(zip, rows, prefix);
 
-  const [existing, shoeId] = await Promise.all([listActivities(), defaultShoeId()]);
-  const ctx: Context = { zip, existing, shoeId, strava, result };
+  const [existing, shoe] = await Promise.all([listActivities(), defaultShoe()]);
+  const ctx: Context = { zip, existing, shoe, strava, result };
   let lastYield = Date.now();
   let done = 0;
   for (const item of items) {

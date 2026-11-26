@@ -31,7 +31,11 @@ const shoesMod = await import('../src/data/shoes');
 const {
   assignCandidates,
   assignShoe,
+  defaultShoe,
   defaultShoeId,
+  inUseSince,
+  retireWarnings,
+  shoeForImport,
   deleteShoe,
   listShoes,
   retireShoe,
@@ -107,12 +111,12 @@ describe('shoeStats', () => {
   it('classifies wear', () => {
     expect(wearStatus(0.74)).toBe('ok');
     expect(wearStatus(0.75)).toBe('worn');
-    expect(wearStatus(1)).toBe('worn');
-    expect(wearStatus(1.01)).toBe('replace');
+    expect(wearStatus(0.99)).toBe('worn');
+    expect(wearStatus(1)).toBe('replace'); // Reaching the retire distance is enough.
     expect(wearStatus(0.2, true)).toBe('retired');
     const s = shoe('s1', { retireDistance: 100_000 });
     expect(shoeStats(s, [act(1, 80, { shoeId: 's1' })], NOW).status).toBe('worn');
-    expect(shoeStats(s, [act(1, 101, { shoeId: 's1' })], NOW).status).toBe('replace');
+    expect(shoeStats(s, [act(1, 100, { shoeId: 's1' })], NOW).status).toBe('replace');
     expect(shoeStats({ ...s, retiredAt: NOW }, [act(1, 10, { shoeId: 's1' })], NOW).status).toBe('retired');
   });
 
@@ -131,6 +135,49 @@ describe('shoeStats', () => {
     expect(shoeStats(shoe('a', { retiredAt: NOW }), recent('a'), NOW).projectedRetireAt).toBeUndefined();
     expect(shoeStats(shoe('b', { startDistance: 800_000 }), recent('b'), NOW).projectedRetireAt).toBeUndefined();
     expect(shoeStats(shoe('c'), [act(90, 10, { shoeId: 'c' })], NOW).projectedRetireAt).toBeUndefined();
+  });
+});
+
+describe('retireWarnings', () => {
+  it('warns about shoes in use close to or past their limit, most worn first', () => {
+    const shoes = [
+      shoe('fresh'),
+      shoe('near', { startDistance: 620_000 }),
+      shoe('due', { retireDistance: 100_000 }),
+      shoe('old', { startDistance: 900_000, retiredAt: NOW }),
+      shoe('edge', { startDistance: 629_999 }),
+    ];
+    const acts = [act(1, 10, { shoeId: 'near' }), act(2, 100, { shoeId: 'due' }), act(3, 50, { shoeId: 'fresh' })];
+    const list = retireWarnings(shoes, acts, NOW);
+    expect(list.map((w) => [w.shoe.id, w.level])).toEqual([
+      ['due', 'due'], // 100 of 100 km: reached.
+      ['near', 'near'], // 630 of 700 km: 90 %.
+    ]);
+    expect(list[1].stats.distance).toBe(630_000);
+    expect(retireWarnings([], acts, NOW)).toEqual([]);
+  });
+});
+
+describe('default shoe on import', () => {
+  const at = (y: number, m: number, d: number, h: number) => new Date(y, m - 1, d, h).getTime();
+  const run = (start: number, extra: Partial<Activity> = {}) => ({ type: 'run' as const, startTime: start, hasStartTime: true, ...extra });
+
+  it('is in use from inUseSince, else from the day it was added', () => {
+    expect(inUseSince(shoe('a', { createdAt: at(2026, 11, 20, 18) }))).toBe('2026-11-20');
+    expect(inUseSince(shoe('a', { createdAt: at(2026, 11, 20, 18), inUseSince: '2026-11-02' }))).toBe('2026-11-02');
+  });
+
+  it('tags runs and trail runs from the in-use day on, not walks, undated or retired', () => {
+    const s = shoe('s1', { createdAt: at(2026, 11, 20, 18), isDefault: true });
+    expect(shoeForImport(s, run(at(2026, 11, 19, 23)))).toBeUndefined();
+    expect(shoeForImport(s, run(at(2026, 11, 20, 6)))).toBe('s1'); // Earlier on the day it was added.
+    expect(shoeForImport(s, run(at(2027, 1, 3, 7), { type: 'trail-run' }))).toBe('s1');
+    expect(shoeForImport(s, run(at(2026, 11, 21, 7), { type: 'walk' }))).toBeUndefined();
+    expect(shoeForImport(s, run(at(2026, 11, 21, 7), { hasStartTime: false }))).toBeUndefined();
+    expect(shoeForImport({ ...s, retiredAt: NOW }, run(at(2026, 11, 21, 7)))).toBeUndefined();
+    expect(shoeForImport(undefined, run(at(2026, 11, 21, 7)))).toBeUndefined();
+    // A date set back in the form widens the window.
+    expect(shoeForImport({ ...s, inUseSince: '2026-11-01' }, run(at(2026, 11, 19, 23)))).toBe('s1');
   });
 });
 
@@ -161,6 +208,7 @@ describe('shoe storage', () => {
     let all = await listShoes();
     expect(all.filter((s) => s.isDefault).map((s) => s.id)).toEqual(['b']);
     expect(await defaultShoeId()).toBe('b');
+    expect((await defaultShoe())?.id).toBe('b');
 
     await setDefaultShoe('a');
     all = await listShoes();

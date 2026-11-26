@@ -16,8 +16,8 @@
  */
 import { computeSummary } from './analysis';
 import { get, listActivities, newId, put, saveActivity } from './db';
-import { defaultShoeId } from './shoes';
-import type { Activity, ActivityType, TrackPoint } from './types';
+import { defaultShoe, shoeForImport } from './shoes';
+import type { Activity, ActivityType, Shoe, TrackPoint } from './types';
 
 export const STRAVA_ID = 'strava';
 const AUTHORIZE_URL = 'https://www.strava.com/oauth/authorize';
@@ -532,14 +532,14 @@ export async function syncStrava(opts: SyncOptions): Promise<SyncResult> {
 
     // 2. Import each one.
     const existing = await listActivities();
-    const shoeId = runs.length ? await defaultShoeId() : undefined;
+    const shoe = runs.length ? await defaultShoe() : undefined;
     // After a failure the cursor stops moving, so the failed run is retried next time.
     let cursorFrozen = false;
     let done = 0;
     for (const { a, type, start } of runs) {
       if (signal?.aborted) throw new StravaError('aborted');
       onProgress?.({ phase: 'import', done, total: runs.length });
-      const outcome = await importOne(api, a, type, start, existing, shoeId, now(), signal);
+      const outcome = await importOne(api, a, type, start, existing, shoe, now(), signal);
       if (outcome === 'failed') {
         result.failed.push({ id: a.id, name: a.name });
         cursorFrozen = true;
@@ -579,7 +579,7 @@ async function importOne(
   type: ActivityType,
   start: number,
   existing: Activity[],
-  shoeId: string | undefined,
+  shoe: Shoe | undefined,
   now: number,
   signal?: AbortSignal,
 ): Promise<Activity | 'duplicate' | 'skipped' | 'failed'> {
@@ -616,6 +616,8 @@ async function importOne(
     source: 'strava',
     stravaId: a.id,
   };
+  // The same rule as `saveImported`: only runs from the default shoe's in-use day on (never walks).
+  const shoeId = shoeForImport(shoe, activity);
   if (shoeId) activity.shoeId = shoeId;
   try {
     await saveActivity(activity, points);

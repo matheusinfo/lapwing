@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Activity, ActivitySummary } from '../src/data/types';
+import type { Activity, ActivitySummary, Shoe } from '../src/data/types';
 
 const mem = vi.hoisted(() => ({
   settings: new Map<string, unknown>(),
   activities: [] as Activity[],
   tracks: new Map<string, unknown[]>(),
-  shoe: undefined as string | undefined,
+  shoe: undefined as Shoe | undefined,
 }));
 
 vi.mock('../src/data/db', () => ({
@@ -19,8 +19,22 @@ vi.mock('../src/data/db', () => ({
   },
   newId: () => `id-${mem.activities.length + 1}`,
 }));
-vi.mock('../src/data/shoes', () => ({ defaultShoeId: async () => mem.shoe }));
+// Only the stored default shoe is faked: the in-use rule (`shoeForImport`) is the real one.
+vi.mock('../src/data/shoes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/data/shoes')>()),
+  defaultShoe: async () => mem.shoe,
+}));
+const shoe = (inUseSince?: string): Shoe => ({
+  id: 'shoe-1',
+  name: 'Shoe',
+  startDistance: 0,
+  retireDistance: 700_000,
+  createdAt: 0,
+  isDefault: true,
+  inUseSince,
+});
 
+import { localDay as localDayOf } from '../src/data/shoes';
 import {
   authorizeUrl,
   canReadActivities,
@@ -287,7 +301,7 @@ describe('syncStrava', () => {
 
   it('imports new runs oldest first, skipping duplicates, no-GPS runs and other sports', async () => {
     mem.settings.set('strava', connected());
-    mem.shoe = 'shoe-1';
+    mem.shoe = shoe();
     mem.activities = [existing(day(3) + 20_000, 1010)]; // The same run, imported earlier from GPX.
     const list = [
       summary(4, day(4), { name: 'Long <run>' }),
@@ -317,6 +331,27 @@ describe('syncStrava', () => {
     const saved = mem.settings.get('strava') as StravaSettings;
     expect(saved.syncCursor).toBe(sec(day(6)));
     expect(saved.lastSyncAt).toBe(NOW);
+  });
+
+  it('gives the default shoe only to runs from its in-use day on, never to walks', async () => {
+    mem.settings.set('strava', connected());
+    mem.shoe = shoe(localDayOf(day(3)));
+    const list = [
+      summary(1, day(1)),
+      summary(2, day(2), { sport_type: 'TrailRun' }),
+      summary(3, day(3)),
+      summary(4, day(4), { sport_type: 'Walk' }),
+      summary(5, day(5), { sport_type: 'TrailRun' }),
+    ];
+    const { fetchFn } = fakeStrava(list, () => streams());
+    const res = await syncStrava({ range: 'all', fetch: fetchFn, now: () => NOW });
+    expect(res.imported.map((a) => [a.stravaId, a.shoeId])).toEqual([
+      [1, undefined],
+      [2, undefined],
+      [3, 'shoe-1'],
+      [4, undefined],
+      [5, 'shoe-1'],
+    ]);
   });
 
   it('pages through the activity list', async () => {

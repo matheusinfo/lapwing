@@ -90,6 +90,11 @@ export interface Shoe {
   retireDistance: number;
   /** Assigned automatically to newly imported runs. At most one shoe has it. */
   isDefault?: boolean;
+  /**
+   * Local day "YYYY-MM-DD" the shoe went into use; missing means the day of
+   * `createdAt`. Only runs from this day on get it as the default shoe.
+   */
+  inUseSince?: string;
   /** Epoch ms when the shoe was retired; missing while it is in use. */
   retiredAt?: number;
   notes?: string;
