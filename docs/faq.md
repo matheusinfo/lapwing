@@ -44,6 +44,9 @@ Clique com o botão direito no trecho para deixá-lo reto.
 **Apareceu uma linha tracejada laranja.**
 O cálculo do caminho falhou, por exemplo por falta de internet, e o Lapwing usou uma reta no lugar. Tente mover o ponto de novo.
 
+**Como guardo várias rotas?**
+Não precisa fazer nada: toda rota com nome ou com pelo menos 2 pontos fica em **Minhas rotas** (ícone de lista no painel). Use **Nova rota** para começar outra. Com o servidor de [sincronização](features/settings/sync.md), elas aparecem nos outros aparelhos. Veja [Rotas](features/routes.md#minhas-rotas).
+
 ## Corridas e treinos
 
 **Quais arquivos de corrida o Lapwing aceita?**
