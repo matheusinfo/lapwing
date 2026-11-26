@@ -42,6 +42,7 @@
 |---|---|
 | `getAll<T>(store)`, `get<T>(store, id)` | Leitura genérica |
 | `put(store, value)`, `putMany(store, values)`, `remove(store, id)` | Escrita genérica + `notify(store)` |
+| `putAndRemove(store, values, ids)` | Grava uns registros e apaga outros da mesma store numa transação só (tudo ou nada); usado por **Mover treinos** |
 | `listActivities()` | Todas as atividades, mais recentes primeiro |
 | `getActivity(id)`, `getTrack(id)` | `getTrack` devolve `[]` se não houver |
 | `saveActivity(activity, points?)` | Uma transação em `activities` (+ `tracks` se `points`) |

@@ -199,6 +199,17 @@ export async function remove(store: StoreName, id: string): Promise<void> {
   notify(store);
 }
 
+/** Puts some records and deletes others in one store, in one transaction: all of it, or nothing. */
+export async function putAndRemove<T extends { id: string }>(store: StoreName, values: T[], ids: string[]): Promise<void> {
+  await tx([store], 'readwrite', (t) => {
+    const s = t.objectStore(store);
+    values.forEach((v) => s.put(v));
+    ids.forEach((id) => s.delete(id));
+  });
+  tracked(store, [...values.map((v) => v.id), ...ids]);
+  notify(store);
+}
+
 // ---- Activities ----
 
 /** All activities, newest first. */
