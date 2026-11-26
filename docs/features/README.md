@@ -27,7 +27,7 @@ features/
 ├── today.md        — Hoje: tela inicial com o treino do dia, forma e alertas, metas e a última corrida
 ├── routes.md       — Rotas: desenhar percursos no mapa, guardar em Minhas rotas e exportar GPX
 ├── analysis.md     — Análise: importar corridas (GPX, FIT, TCX ou o .zip do Strava) e ler o relatório de cada uma
-├── training.md     — Treinos: planos, treinos estruturados, ligação com corridas e exportação
+├── training.md     — Treinos: planos, treinos estruturados, rota do treino, ligação com corridas e exportação
 ├── history.md      — Histórico: totais, tendências, recordes, calendário e filtros
 ├── compare.md      — Comparar: duas corridas lado a lado
 ├── insights.md     — Metas: metas, previsões de prova e alertas de carga
