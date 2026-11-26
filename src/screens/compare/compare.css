@@ -47,11 +47,17 @@
   margin-top: 12px;
   font-size: 13px;
 }
+/* A long run name wraps inside its chip instead of being cut off. */
 .cmp-page .cmp-suggest-btn {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  height: auto;
+  min-height: 30px;
+  padding-block: 4px;
   font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .cmp-page .cmp-dot {
@@ -125,6 +131,14 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--ink);
+}
+/* When the table is short of room (phones, a narrow window), metric names,
+   dates and partial-km labels wrap rather than the table scrolling sideways.
+   A value never splits from its unit. */
+.cmp-page .cmp-table th[scope='row'],
+.cmp-page .cmp-summary tr[data-kind='date'] td,
+.cmp-page .cmp-splits td:first-child {
+  white-space: normal;
 }
 .cmp-page .cmp-table small {
   font-size: 11.5px;
@@ -201,16 +215,42 @@
     justify-self: center;
     transform: rotate(90deg);
   }
+  /* A closed select cannot wrap: a little smaller, so "date · distance · name" fits at 320px. */
+  .cmp-page .cmp-pick select {
+    padding-inline: 6px 2px;
+    font-size: 13px;
+  }
   .cmp-page .cmp-legend {
     grid-template-columns: minmax(0, 1fr);
   }
   .cmp-page .cmp-hide-phone {
     display: none;
   }
+  /* Tables fit the screen instead of scrolling sideways: tighter cells. */
+  .cmp-page .cmp-table {
+    font-size: 13px;
+  }
+  .cmp-page .cmp-table th,
+  .cmp-page .cmp-table td {
+    padding: 7px 4px;
+  }
+  .cmp-page .cmp-table tr > :first-child {
+    padding-left: 0;
+  }
+  .cmp-page .cmp-table tr > :last-child {
+    padding-right: 0;
+  }
   .cmp-page .cmp-chart-canvas {
     height: 120px;
   }
   .cmp-page .cmp-map {
     min-height: 240px;
+  }
+}
+
+/* 320px phones: one size smaller, so the summary's four columns fit. */
+@media (max-width: 350px) {
+  .cmp-page .cmp-table {
+    font-size: 12px;
   }
 }

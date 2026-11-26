@@ -117,6 +117,18 @@ describe('compare screen', () => {
     cleanup();
   });
 
+  it('labels runs short date first and name last, so a narrow select only cuts the name', async () => {
+    const { root, cleanup } = await mountAt({ a: 'a1' });
+    const option = (id: string) => root.querySelector<HTMLOptionElement>(`select[data-slot="a"] option[value="${id}"]`)!.textContent;
+    // The distance keeps its unit on the same line (no-break space).
+    // Short dates (any time zone): "10/10/26" in English, "10/10/2026" in Portuguese.
+    expect(option('a1')).toMatch(/^\d+\/\d+\/\d\d · 5\.\d\d\u00a0km · Easy <b>run<\/b>$/);
+    expect(root.querySelector('[data-suggest="b2"]')!.textContent).toMatch(/^\d+\/\d+\/\d\d · 6\.\d\d\u00a0km · Tempo$/);
+    setLang('pt-BR');
+    expect(option('c3')).toMatch(/^\d\d\/10\/2026 · 1[45],\d\d\u00a0km · Long$/);
+    cleanup();
+  });
+
   it('suggests similar runs once the first is chosen and navigates on pick', async () => {
     const { root, cleanup } = await mountAt({ a: 'a1' });
     expect(root.querySelector('.cmp-hint-card')?.textContent).toContain('second run');

@@ -19,7 +19,7 @@ Há três caminhos para chegar:
 
 Na tela:
 
-1. Escolha a **Corrida A** e a **Corrida B** nos seletores (**Escolha uma corrida…**). Uma corrida não pode estar nos dois lados.
+1. Escolha a **Corrida A** e a **Corrida B** nos seletores (**Escolha uma corrida…**). Uma corrida não pode estar nos dois lados. Cada corrida aparece como data curta · distância · nome (ex.: **24/10/2026 · 18,02 km · Longão**); num celular estreito um nome longo é cortado no fim, mas a data e a distância ficam sempre visíveis.
 2. Com só a corrida A escolhida, o app sugere **Corridas parecidas:** (até 3). Clique numa para usá-la como B.
 3. O botão **Inverter corridas** troca A e B de lugar.
 4. Leia as seções (veja Detalhes). Clique no nome de uma corrida para **Abrir relatório**.
@@ -39,6 +39,7 @@ Na tela:
 - **Corrida excluída.** Se uma das corridas do endereço não existe mais, aparece **Corrida não encontrada**. Escolha outra nos seletores.
 - **Sem corridas.** Com menos de duas corridas no app, a tela convida a **Importar corridas**.
 - O endereço guarda as duas corridas escolhidas. Salve como favorito para voltar à mesma comparação.
+- **No celular** (a partir de 320 px de largura) a tela cabe sem rolar para os lados: as sugestões quebram linha, e as tabelas ficam mais compactas, com nomes de métricas e datas em mais de uma linha.
 
 ## Dicas
 

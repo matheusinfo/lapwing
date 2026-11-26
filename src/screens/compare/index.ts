@@ -93,8 +93,15 @@ function deltaCell(kind: MetricKind, delta: Delta | undefined): string {
   return `<td class="num cmp-delta cmp-${delta.verdict}"${title}>${formatDelta(kind, delta.diff)}</td>`;
 }
 
-const optionLabel = (a: Activity) =>
-  `${a.hasStartTime ? formatDate(a.startTime) + ' · ' : ''}${a.name} · ${formatDistance(a.summary.distance)}`;
+/**
+ * A run in the pickers and suggestions: short date, distance, then the name.
+ * A closed select cannot wrap, so on a 320px phone a long label is cut at the
+ * end: the short date ("24/10/2026", not "24 de out. de 2026") and the name
+ * last keep the date and distance always visible. The distance never splits
+ * from its unit when a suggestion chip wraps.
+ */
+export const optionLabel = (a: Activity) =>
+  `${a.hasStartTime ? formatDate(a.startTime, 'short') + ' · ' : ''}${formatDistance(a.summary.distance).replace(' ', '\u00a0')} · ${a.name}`;
 
 /**
  * "/compare", "/compare/:a" and "/compare/:a/:b": two runs side by side.
@@ -166,7 +173,7 @@ export const mount: ScreenMount = (root, params) => {
   function summaryHtml(a: RunData, b: RunData): string {
     const rows = metricRows(a.metrics, b.metrics)
       .map(
-        (row) => `<tr><th scope="row">${tr(row.key)}</th>
+        (row) => `<tr data-kind="${row.kind}"><th scope="row">${tr(row.key)}</th>
           <td class="num">${formatValue(row.kind, row.a)}</td>
           <td class="num">${formatValue(row.kind, row.b)}</td>
           ${deltaCell(row.kind, row.delta)}</tr>`,
