@@ -4,3 +4,4 @@ deploy
 __pycache__
 .env
 coach/dist
+intervals/dist

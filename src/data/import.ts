@@ -155,14 +155,18 @@ export function activityFromGpx(text: string, fileName: string, now = Date.now()
 }
 
 /**
- * An existing activity that is the same one: the same Strava id, or a start
- * within 60 s and a distance within 50 m (the rule of the Strava sync, so a
- * run synced from the API and the same run from a file match).
+ * An existing activity that is the same one: the same Strava or Intervals.icu
+ * id, or a start within 60 s and a distance within 50 m (the rule of the API
+ * syncs, so a run synced from an API and the same run from a file match).
  */
 export function findDuplicate(
-  candidate: Pick<Activity, 'startTime' | 'hasStartTime' | 'stravaId'> & { distance: number },
+  candidate: Pick<Activity, 'startTime' | 'hasStartTime' | 'stravaId' | 'intervalsId'> & { distance: number },
   existing: Activity[],
 ): Activity | undefined {
+  if (candidate.intervalsId !== undefined) {
+    const same = existing.find((a) => a.intervalsId === candidate.intervalsId);
+    if (same) return same;
+  }
   if (candidate.stravaId !== undefined) {
     const same = existing.find((a) => a.stravaId === candidate.stravaId);
     if (same) return same;

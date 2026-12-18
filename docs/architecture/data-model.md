@@ -100,8 +100,9 @@
 | `summary` | `ActivitySummary` |
 | `notes?`, `rpe?` | Anotações e RPE 1–10 informados pelo usuário; o `.zip` do Strava preenche `notes` com a descrição da atividade |
 | `shoeId?` | id em `shoes`. Na importação (arquivo, `.zip` e sincronização do Strava) recebe o tênis padrão por `shoeForImport` (ver [`Shoe`](#shoe)); depois pode ser trocado no relatório |
-| `source?` | `'gpx' \| 'strava'`; ausente = importado de arquivo (GPX, FIT ou TCX); `'strava'` = sincronização pela API ou `.zip` de exportação do Strava |
+| `source?` | `'gpx' \| 'strava' \| 'intervals'`; ausente = importado de arquivo (GPX, FIT ou TCX); `'strava'` = sincronização pela API ou `.zip` de exportação do Strava; `'intervals'` = servidor opcional do Intervals.icu (`intervals/`) |
 | `stravaId?` | id da atividade no Strava (API ou coluna 0 do `activities.csv`); usado por `findDuplicate`/`isDuplicate` para pular repetidas |
+| `intervalsId?` | id da atividade no Intervals.icu (ex.: `"i224372841"`); usado por `findDuplicate`/`isIntervalsDuplicate` para pular repetidas |
 
 ### `AthleteSettings` e `DEFAULT_SETTINGS`
 

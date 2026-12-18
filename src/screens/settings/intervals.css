@@ -1,0 +1,49 @@
+/* ---- Settings: Intervals.icu server sync ---- */
+
+.iv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.iv-card .card-title,
+.iv-card p {
+  margin: 0;
+}
+.iv-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.iv-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--neutral-strong);
+  flex: none;
+}
+.iv-card[data-state='idle'] .iv-dot {
+  background: var(--good);
+}
+.iv-card[data-state='syncing'] .iv-dot {
+  background: var(--accent);
+}
+.iv-card[data-state='error'] .iv-dot,
+.iv-card[data-state='auth'] .iv-dot {
+  background: var(--bad);
+}
+.iv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.iv-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.iv-error {
+  color: var(--bad);
+  font-size: 0.9rem;
+}

@@ -74,9 +74,11 @@ export interface Activity {
   /** Shoe worn (id in the `shoes` store). */
   shoeId?: string;
   /** Where the activity came from. Missing means a GPX import. */
-  source?: 'gpx' | 'strava';
+  source?: 'gpx' | 'strava' | 'intervals';
   /** Strava activity id, for activities synced from Strava (used to skip duplicates). */
   stravaId?: number;
+  /** Intervals.icu activity id, for activities synced from Intervals.icu (used to skip duplicates). */
+  intervalsId?: string;
 }
 
 /** A pair of running shoes (store `shoes`). */

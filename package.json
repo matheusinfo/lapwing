@@ -15,7 +15,9 @@
     "lint": "eslint .",
     "fixtures": "node scripts/make-fixtures.mjs",
     "build:coach": "node scripts/build-coach.mjs",
-    "coach": "node scripts/build-coach.mjs && node --env-file-if-exists=.env coach/dist/server.mjs"
+    "coach": "node scripts/build-coach.mjs && node --env-file-if-exists=.env coach/dist/server.mjs",
+    "build:intervals": "node scripts/build-intervals.mjs",
+    "intervals": "node scripts/build-intervals.mjs && node --env-file-if-exists=.env intervals/dist/server.mjs"
   },
   "dependencies": {
     "chart.js": "^4.6.1",

@@ -319,4 +319,34 @@ describe('SyncEngine', () => {
     await a.sync();
     expect([...server.s.rows.keys()]).toEqual(['goals|"g"']);
   });
+
+  it('stays enabled when a previously synced device starts offline', async () => {
+    const a = device('A');
+    await a.probe();
+    await a.sync();
+
+    // App restarts while offline: probe fails with a network error, but the
+    // saved epoch tells it this site has a sync server so it stays enabled.
+    const offline = new SyncEngine({
+      fetch: (async () => {
+        throw new TypeError('Failed to fetch');
+      }) as typeof fetch,
+      storage: storages.A,
+      compress: false,
+    });
+    expect(await offline.probe()).toBe(true);
+    expect(offline.enabled).toBe(true);
+    expect(['offline', 'error']).toContain(offline.status.state);
+
+    // On a first visit (no saved epoch), a network failure still leaves sync off.
+    const freshOffline = new SyncEngine({
+      fetch: (async () => {
+        throw new TypeError('Failed to fetch');
+      }) as typeof fetch,
+      storage: memStorage(),
+      compress: false,
+    });
+    expect(await freshOffline.probe()).toBe(false);
+    expect(freshOffline.status.state).toBe('off');
+  });
 });

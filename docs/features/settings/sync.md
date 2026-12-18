@@ -64,3 +64,17 @@ O servidor web do app deve repassar `/api/sync/` para ele (sem cortar o caminho)
 Variáveis: `SYNC_DB` (padrão `/data/lapwing.db`), `SYNC_HOST`, `SYNC_PORT` (padrão `8000`), `SYNC_MAX_BODY`, `SYNC_LOG=0` para silenciar o log. Testes: `python3 -m unittest sync/test_server.py`.
 
 No navegador, o estado da sincronização fica no `localStorage` com o prefixo `lapwing-sync:` (aparelho, cursor por lista de stores, `epoch`, fila de envio). Esse prefixo fica de fora do backup de propósito, para que restaurar um backup em outro aparelho não copie a identidade deste.
+
+## Sincronização automática do relógio via Intervals.icu (`intervals/`)
+
+O servidor opcional em `intervals/` (Node, empacotado por `npm run build:intervals` em `intervals/dist/server.mjs`) busca corridas novas da sua conta do [Intervals.icu](https://intervals.icu) (que sincroniza nativamente com **Huawei Health**, Garmin, Coros, Polar etc.) em segundo plano e envia direto para o servidor de sincronização (`sync/server.py`). Assim as corridas aparecem sozinhas no celular e no computador.
+
+Quando o servidor web repassa `/api/intervals/` para ele, o cartão **Intervals.icu** aparece em **Ajustes**, mostrando o status, o intervalo de busca automática e o botão **Sincronizar agora**. A chave `INTERVALS_KEY` fica só no servidor (nunca vai para o navegador).
+
+| Endpoint | O que faz |
+|---|---|
+| `GET /api/intervals/status` | `{ app: "lapwing-intervals", configured, athlete, syncing, pollMinutes, lastSyncAt, lastResult, lastError }` |
+| `POST /api/intervals/sync` | `{ days? }` — força uma busca imediata (`0` busca todo o histórico) e devolve o status atualizado + `result` |
+| `GET /healthz` | Verificação de saúde |
+
+Variáveis: `INTERVALS_KEY` (obrigatória; alias `INTERVALS_API_KEY`), `INTERVALS_ATHLETE_ID` (padrão `0`), `INTERVALS_SYNC_URL` (padrão `http://127.0.0.1:8000`), `INTERVALS_POLL_MINUTES` (padrão `15`; `0` desativa o agendador), `INTERVALS_LOOKBACK_DAYS` (padrão `30`), `INTERVALS_STATE` (arquivo JSON opcional para lembrar IDs já tratados entre reinícios), `INTERVALS_HOST`, `INTERVALS_PORT` (padrão `8002`). Em desenvolvimento: `npm run intervals` + `LAPWING_INTERVALS_URL=http://127.0.0.1:8002 npm run dev`.

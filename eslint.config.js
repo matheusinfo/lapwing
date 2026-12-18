@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'coach/dist/', 'node_modules/', 'deploy/', '.claude/'] },
+  { ignores: ['dist/', 'coach/dist/', 'intervals/dist/', 'node_modules/', 'deploy/', '.claude/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -19,7 +19,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['coach/**', 'scripts/**', 'vite.config.ts', 'eslint.config.js'],
+    files: ['coach/**', 'intervals/**', 'scripts/**', 'vite.config.ts', 'eslint.config.js'],
     languageOptions: { globals: { ...globals.node } },
   },
   {

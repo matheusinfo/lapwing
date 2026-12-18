@@ -91,13 +91,24 @@ class Store:
                 raise
             return seq
 
-    def changes(self, since: int, device: str) -> str:
+    def changes(self, since: int, device: str, stores: set[str] | None = None) -> str:
         """Changes after `since`, without the asking device's own; `next` covers the skipped ones too."""
         with self.lock:
-            rows = self.db.execute(
-                "SELECT store, id, seq, device, deleted, data FROM records WHERE seq > ? ORDER BY seq LIMIT ?",
-                (since, PAGE_ROWS + 1),
-            ).fetchall()
+            if stores is not None:
+                max_seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) FROM records").fetchone()[0]
+                if not stores:
+                    return f'{{"epoch":{json.dumps(self.epoch)},"changes":[],"next":{max(since, max_seq)},"more":false}}'
+                marks = ",".join("?" for _ in stores)
+                rows = self.db.execute(
+                    f"SELECT store, id, seq, device, deleted, data FROM records WHERE seq > ? AND store IN ({marks}) ORDER BY seq LIMIT ?",
+                    (since, *sorted(stores), PAGE_ROWS + 1),
+                ).fetchall()
+            else:
+                max_seq = None
+                rows = self.db.execute(
+                    "SELECT store, id, seq, device, deleted, data FROM records WHERE seq > ? ORDER BY seq LIMIT ?",
+                    (since, PAGE_ROWS + 1),
+                ).fetchall()
         more = len(rows) > PAGE_ROWS
         rows = rows[:PAGE_ROWS]
         out, size, nxt = [], 0, since
@@ -112,6 +123,8 @@ class Store:
             item += "}" if deleted else f',"data":{data}}}'
             out.append(item)
             size += len(item)
+        if not more and max_seq is not None:
+            nxt = max(nxt, max_seq)
         body = f'{{"epoch":{json.dumps(self.epoch)},"changes":[{",".join(out)}],"next":{nxt},"more":{"true" if more else "false"}}}'
         return body
 
@@ -194,7 +207,9 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self.error(400, "invalid since")
             device = q.get("device", [""])[0]
-            self.send_json(200, self.store.changes(max(since, 0), device))
+            stores_raw = q.get("stores", [None])[0]
+            stores = {s for s in stores_raw.split(",") if s in STORES} if stores_raw is not None else None
+            self.send_json(200, self.store.changes(max(since, 0), device, stores))
         else:
             self.error(404, "not found")
 

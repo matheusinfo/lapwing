@@ -85,6 +85,13 @@ export class SyncAuthError extends Error {
   }
 }
 
+class SyncHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+    this.name = 'SyncHttpError';
+  }
+}
+
 interface ServerStatus {
   app: string;
   protocol: number;
@@ -266,7 +273,7 @@ export class SyncEngine {
     if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) {
       throw new SyncAuthError();
     }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new SyncHttpError(res.status);
     return (await res.json()) as T;
   }
 
@@ -283,7 +290,17 @@ export class SyncEngine {
         this.setStatus({ state: 'auth' });
         return true;
       }
-      // 404, an HTML page or no network: no sync on this site (or not now).
+      // This device already synced with this site before: a network drop or
+      // 5xx during startup means offline/transient failure, not a static host.
+      const transient =
+        (!(err instanceof SyncHttpError) && !(err instanceof SyntaxError)) ||
+        (err instanceof SyncHttpError && err.status >= 500);
+      if (transient && this.storage.getItem(EPOCH_KEY) !== null) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) this.setStatus({ state: 'offline' });
+        else this.setStatus({ state: 'error', error: err instanceof Error ? err.message : String(err) });
+        return true;
+      }
+      // 404, an HTML page or no network on first visit: no sync on this site (or not now).
       return false;
     }
     if (status?.app !== SYNC_APP || typeof status.epoch !== 'string') return false;
@@ -471,6 +488,7 @@ export async function startSync(opts: SyncEngineOptions = {}): Promise<SyncEngin
   setInterval(() => {
     if (document.visibilityState === 'visible' && timer === undefined) run();
   }, PULL_EVERY_MS);
-  run();
+  if (e.status.state === 'idle') run();
+  else if (e.status.state === 'error') timer = setTimeout(run, RETRY_MS);
   return e;
 }

@@ -141,6 +141,18 @@ class SyncServerTest(unittest.TestCase):
         s = self.get("/api/sync/status")
         self.assertEqual((s["epoch"], s["seq"]), (epoch, 1))
 
+    def test_changes_filtered_by_stores(self):
+        self.post({"device": "A", "changes": [
+            {"store": "activities", "id": "a1", "deleted": False, "data": {"id": "a1"}},
+            {"store": "tracks", "id": "a1", "deleted": False, "data": {"id": "a1", "points": []}},
+            {"store": "shoes", "id": "s1", "deleted": False, "data": {"id": "s1"}},
+            {"store": "goals", "id": "g1", "deleted": False, "data": {"id": "g1"}},
+        ]})
+        page = self.get("/api/sync/changes?since=0&device=&stores=activities,shoes")
+        self.assertEqual([(c["store"], c["id"]) for c in page["changes"]], [("activities", "a1"), ("shoes", "s1")])
+        self.assertEqual(page["next"], 4)
+        self.assertFalse(page["more"])
+
 
 if __name__ == "__main__":
     unittest.main()
