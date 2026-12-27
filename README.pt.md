@@ -23,7 +23,7 @@ O Lapwing foi feito para quem corre por prazer, por saúde ou para bater recorde
 | 📊 | **Histórico** | Veja quanto você correu por semana, como seu ritmo evolui, seus recordes e um calendário com todos os seus dias de corrida. Dá para filtrar por distância, ritmo, subida e mais. |
 | ⚖️ | **Comparar** | Coloque duas corridas lado a lado e descubra onde você foi mais rápido. |
 | 👟 | **Tênis** | Acompanhe quantos quilômetros cada par já tem, inclusive os de antes do app, e seja avisado quando um tênis estiver perto do limite. As corridas importadas a partir do dia em que o tênis entrou em uso recebem o tênis padrão. |
-| 💬 | **Treinador** | Converse com um treinador de IA (GitHub Copilot CLI, Antigravity CLI, Codex CLI, API compatível com OpenAI ou Claude) que conhece suas corridas, seu plano e suas zonas: tire dúvidas, avalie treinos e simule provas. Opcional: precisa do servidor do treinador (`coach/`). |
+| 💬 | **Treinador** | Converse com um treinador de IA (OpenRouter, API compatível com OpenAI ou Claude) que conhece suas corridas, seu plano e suas zonas: tire dúvidas, avalie treinos e simule provas. Opcional: precisa do servidor do treinador (`coach/`). |
 | 🎯 | **Metas** | Crie metas semanais ou mensais, veja uma estimativa do seu tempo nos 5 km, 10 km, meia e maratona, e receba avisos quando estiver treinando demais. |
 | ⚙️ | **Ajustes** | Escolha tema claro ou escuro, conecte o Strava (se quiser; exige assinatura do Strava) e faça backup dos seus dados. |
 

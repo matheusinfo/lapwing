@@ -33,7 +33,7 @@ beforeEach(() => {
   localStorage.clear();
   chat = [];
   requests.length = 0;
-  status = () => json({ app: 'lapwing-coach', configured: true, provider: 'copilot', model: 'default' });
+  status = () => json({ app: 'lapwing-coach', configured: true, provider: 'openrouter', model: 'openrouter/free' });
   // jsdom has no layout: animation frames run right away.
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
     fn(0);
@@ -83,7 +83,7 @@ describe('Coach screen', () => {
   });
 
   it('says when the server provider is not configured', async () => {
-    status = () => json({ app: 'lapwing-coach', configured: false, provider: 'copilot' });
+    status = () => json({ app: 'lapwing-coach', configured: false, provider: 'openrouter' });
     const { root, unmount } = await screen();
     expect(root.querySelector('.cch-setup')?.textContent).toContain('COACH_PROVIDER');
     unmount();
@@ -99,10 +99,10 @@ describe('Coach screen', () => {
   });
 
   it('shows the active provider badge and provider-specific privacy note', async () => {
-    status = () => json({ app: 'lapwing-coach', configured: true, provider: 'copilot', model: 'claude-sonnet-5.5' });
+    status = () => json({ app: 'lapwing-coach', configured: true, provider: 'openrouter', model: 'openrouter/free' });
     const { root, unmount } = await screen();
-    expect(root.querySelector('.cch-meta')?.textContent).toBe('GitHub Copilot · claude-sonnet-5.5');
-    expect(root.querySelector('.cch-privacy')?.textContent).toContain('GitHub Copilot');
+    expect(root.querySelector('.cch-meta')?.textContent).toBe('OpenRouter · openrouter/free');
+    expect(root.querySelector('.cch-privacy')?.textContent).toContain('OpenRouter');
     unmount();
   });
 

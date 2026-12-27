@@ -1,26 +1,23 @@
 /**
- * AI provider runners for the Lapwing coach server:
- *   - copilot:   GitHub Copilot CLI (`copilot --output-format json`)
- *   - agy:       Antigravity CLI (`agy --output-format stream-json`)
- *   - codex:     OpenAI Codex CLI (`codex exec --ephemeral --json -`)
- *   - openai:    Any OpenAI-compatible Chat Completions HTTP API (fetch, no extra deps)
- *   - anthropic: Anthropic Messages API (`@anthropic-ai/sdk`)
+ * HTTP AI provider runners for the Lapwing coach server:
+ *   - openrouter: OpenRouter Chat Completions API (defaults to `openrouter/free`)
+ *   - openai:     Any OpenAI-compatible Chat Completions HTTP API (OpenAI, Gemini, Groq, etc.)
+ *   - anthropic:  Anthropic Messages API (`@anthropic-ai/sdk`)
  *
  * Every runner implements the same `CoachRunner` contract so `coach/app.ts`
  * and the browser's `src/screens/coach/` work identically across providers.
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { spawn } from 'node:child_process';
-import { accessSync, constants as fsConstants } from 'node:fs';
-import { delimiter, isAbsolute, join } from 'node:path';
-import type { ChatRequest, CoachConfig, CoachRunner, CoachTurnResult, Effort } from './app';
+import type { ChatRequest, CoachConfig, CoachRunner, Effort } from './app';
 import { buildParams } from './app';
-import { buildCliPrompt, CliTextFilter, parseCliToolCalls } from './cli-bridge';
 import { COACH_INSTRUCTIONS, COACH_TOOLS, TOOL_NAMES } from './prompt';
 
-export type CoachProvider = 'copilot' | 'agy' | 'codex' | 'openai' | 'anthropic';
+export type CoachProvider = 'openrouter' | 'openai' | 'anthropic';
 
-export const PROVIDERS: CoachProvider[] = ['copilot', 'agy', 'codex', 'openai', 'anthropic'];
+export const PROVIDERS: CoachProvider[] = ['openrouter', 'openai', 'anthropic'];
+
+export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+export const OPENROUTER_DEFAULT_MODEL = 'openrouter/free';
 
 export class ProviderError extends Error {
   constructor(
@@ -32,30 +29,12 @@ export class ProviderError extends Error {
   }
 }
 
-/** Checks whether an executable exists on PATH (or at an explicit path). */
-export function resolveBinary(bin: string, envPath = process.env.PATH ?? ''): string | null {
-  const name = bin.trim();
-  if (!name) return null;
-  const canRun = (p: string): boolean => {
-    try {
-      accessSync(p, fsConstants.X_OK);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  if (isAbsolute(name) || name.includes('/')) return canRun(name) ? name : null;
-  for (const dir of envPath.split(delimiter)) {
-    if (!dir) continue;
-    const candidate = join(dir, name);
-    if (canRun(candidate)) return candidate;
-  }
-  return null;
-}
-
 // ---- Anthropic ----
 
-export function createAnthropicRunner(client: Anthropic, config: Pick<CoachConfig, 'model' | 'effort' | 'maxTokens' | 'fallbacks'>): CoachRunner {
+export function createAnthropicRunner(
+  client: Anthropic,
+  config: Pick<CoachConfig, 'model' | 'effort' | 'maxTokens' | 'fallbacks'>,
+): CoachRunner {
   return async (req, handlers, signal) => {
     const params = buildParams(req, { ...config, ratePerMinute: 0, maxConcurrent: 0, maxBodyBytes: 0, provider: 'anthropic' });
     const stream = client.beta.messages.stream(params, { signal });
@@ -76,13 +55,14 @@ export function createAnthropicRunner(client: Anthropic, config: Pick<CoachConfi
   };
 }
 
-// ---- OpenAI-compatible HTTP API ----
+// ---- OpenAI-compatible HTTP API (OpenRouter, OpenAI, Gemini, Groq, ...) ----
 
 export interface OpenAIProviderConfig {
   apiKey: string;
   baseUrl: string;
   model: string;
   maxTokens: number;
+  headers?: Record<string, string>;
   fetch?: typeof fetch;
 }
 
@@ -191,6 +171,7 @@ export function createOpenAIRunner(cfg: OpenAIProviderConfig): CoachRunner {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${cfg.apiKey}`,
+          ...cfg.headers,
         },
         body: JSON.stringify({
           model: cfg.model,
@@ -313,247 +294,6 @@ export function createOpenAIRunner(cfg: OpenAIProviderConfig): CoachRunner {
   };
 }
 
-// ---- Local CLI providers: copilot, agy, codex ----
-
-export type CliProvider = 'copilot' | 'agy' | 'codex';
-
-export interface CliProviderConfig {
-  provider: CliProvider;
-  binary: string;
-  /** Optional explicit model; undefined lets the CLI use its own default. */
-  model?: string;
-  /** Optional reasoning effort for CLIs that accept it (`copilot`, `agy`). */
-  effort?: Effort;
-  /** Directory used as cwd for the spawned CLI (defaults to `/tmp`). */
-  cwd?: string;
-}
-
-/** Classifies CLI error text into a Lapwing error code. */
-export function classifyCliError(message: string): ProviderError {
-  const lower = message.toLowerCase();
-  if (/(auth|login|logged in|unauthorized|token|credential|forbidden|not authenticated|401|403)/.test(lower)) {
-    return new ProviderError('auth', message);
-  }
-  if (/(rate limit|too many requests|quota|429|limit reached)/.test(lower)) {
-    return new ProviderError('rate_limit', message);
-  }
-  if (/(overloaded|503|529|unavailable|temporarily)/.test(lower)) {
-    return new ProviderError('overloaded', message);
-  }
-  if (/(econnrefused|enotfound|etimedout|network|fetch failed|socket|offline)/.test(lower)) {
-    return new ProviderError('network', message);
-  }
-  return new ProviderError('api', message);
-}
-
-/** Max argv length for `agy --print=<prompt>` (Linux MAX_ARG_STRLEN is 128 KiB). */
-const AGY_MAX_PROMPT_CHARS = 115_000;
-
-export function createCliRunner(cfg: CliProviderConfig): CoachRunner {
-  return async (req, handlers, signal): Promise<CoachTurnResult> => {
-    const prompt = buildCliPrompt(
-      req,
-      COACH_INSTRUCTIONS,
-      COACH_TOOLS,
-      cfg.provider === 'agy' ? AGY_MAX_PROMPT_CHARS : undefined,
-    );
-
-    let args: string[];
-    let useStdin = false;
-    if (cfg.provider === 'copilot') {
-      args = [
-        '--output-format',
-        'json',
-        '--no-custom-instructions',
-        '--disable-builtin-mcps',
-        '--available-tools',
-        '',
-        '--no-ask-user',
-      ];
-      if (cfg.model) args.push('--model', cfg.model);
-      if (cfg.effort) args.push('--reasoning-effort', cfg.effort);
-      useStdin = true;
-    } else if (cfg.provider === 'agy') {
-      args = ['--output-format', 'stream-json', '--disable-slash-commands', '--no-server'];
-      if (cfg.model) args.push('--model', cfg.model);
-      if (cfg.effort) args.push('--effort', cfg.effort);
-      args.push(`--print=${prompt}`);
-    } else {
-      args = ['exec', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config', '--json'];
-      if (cfg.model) args.push('-m', cfg.model);
-      args.push('-');
-      useStdin = true;
-    }
-
-    return await new Promise<CoachTurnResult>((resolve, reject) => {
-      const child = spawn(cfg.binary, args, {
-        cwd: cfg.cwd ?? '/tmp',
-        stdio: [useStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
-        env: process.env,
-      });
-
-      let settled = false;
-      let killTimer: ReturnType<typeof setTimeout> | undefined;
-      const done = (fn: () => void) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(killTimer);
-        signal.removeEventListener('abort', onAbort);
-        fn();
-      };
-
-      const onAbort = () => {
-        child.kill('SIGTERM');
-        killTimer = setTimeout(() => child.kill('SIGKILL'), 2000);
-        done(() => reject(new DOMException('Aborted', 'AbortError')));
-      };
-      if (signal.aborted) {
-        onAbort();
-        return;
-      }
-      signal.addEventListener('abort', onAbort, { once: true });
-
-      if (useStdin && child.stdin) {
-        child.stdin.on('error', () => {
-          // Child exited early; exit handler reports the real error.
-        });
-        child.stdin.end(prompt);
-      }
-
-      const filter = new CliTextFilter((delta) => handlers.onText(delta));
-      let stdoutBuf = '';
-      let stderrText = '';
-      let rawText = '';
-      let finalText: string | null = null;
-      let reportedModel = cfg.model ?? cfg.provider;
-      let usage: unknown = {};
-      let cliError: string | null = null;
-
-      const handleJsonLine = (line: string) => {
-        const trimmed = line.trim();
-        if (!trimmed || !trimmed.startsWith('{')) return;
-        let ev: Record<string, unknown>;
-        try {
-          ev = JSON.parse(trimmed) as Record<string, unknown>;
-        } catch {
-          return;
-        }
-
-        if (cfg.provider === 'copilot') {
-          const type = ev.type;
-          const data = (ev.data ?? {}) as Record<string, unknown>;
-          if (type === 'assistant.message_delta' && typeof data.deltaContent === 'string') {
-            rawText += data.deltaContent;
-            filter.push(data.deltaContent);
-          } else if (type === 'assistant.message') {
-            if (typeof data.model === 'string' && data.model) reportedModel = data.model;
-            if (typeof data.content === 'string') finalText = data.content;
-          } else if (type === 'result') {
-            if (ev.usage) usage = ev.usage;
-            if (typeof ev.exitCode === 'number' && ev.exitCode !== 0 && !cliError) {
-              cliError = `Copilot CLI exited with code ${ev.exitCode}.`;
-            }
-          } else if (type === 'session.error' && typeof data.message === 'string') {
-            cliError = data.message;
-          }
-        } else if (cfg.provider === 'agy') {
-          const event = ev.event;
-          if (event === 'step_update') {
-            const u = (ev.step_update ?? {}) as Record<string, unknown>;
-            if (u.step_type === 'agent_response' && typeof u.text_delta === 'string') {
-              rawText += u.text_delta;
-              filter.push(u.text_delta);
-            }
-          } else if (event === 'result') {
-            const r = (ev.result ?? {}) as Record<string, unknown>;
-            if (r.usage) usage = r.usage;
-            if (r.status === 'ERROR') {
-              cliError = typeof r.error === 'string' && r.error ? r.error : 'Antigravity CLI failed.';
-            } else if (typeof r.response === 'string') {
-              finalText = r.response;
-            }
-          }
-        } else {
-          // codex exec --json
-          const type = ev.type;
-          if (type === 'item.completed') {
-            const item = (ev.item ?? {}) as Record<string, unknown>;
-            if (item.type === 'agent_message' && typeof item.text === 'string') {
-              rawText += (rawText ? '\n\n' : '') + item.text;
-              finalText = rawText;
-              filter.push(item.text);
-            }
-          } else if (type === 'turn.completed' && ev.usage) {
-            usage = ev.usage;
-          } else if (type === 'error' && typeof ev.message === 'string') {
-            cliError = ev.message;
-          } else if (type === 'turn.failed') {
-            const errObj = (ev.error ?? {}) as Record<string, unknown>;
-            cliError = typeof errObj.message === 'string' ? errObj.message : 'Codex CLI turn failed.';
-          }
-        }
-      };
-
-      child.stdout?.setEncoding('utf8');
-      child.stdout?.on('data', (chunk: string) => {
-        stdoutBuf += chunk;
-        let nl: number;
-        while ((nl = stdoutBuf.indexOf('\n')) >= 0) {
-          handleJsonLine(stdoutBuf.slice(0, nl));
-          stdoutBuf = stdoutBuf.slice(nl + 1);
-        }
-      });
-
-      child.stderr?.setEncoding('utf8');
-      child.stderr?.on('data', (chunk: string) => {
-        if (stderrText.length < 4000) stderrText += chunk;
-      });
-
-      child.on('error', (err) => {
-        done(() => reject(new ProviderError('api', `Could not start ${cfg.provider} CLI (${cfg.binary}): ${err.message}`)));
-      });
-
-      child.on('close', (code) => {
-        if (stdoutBuf.trim()) handleJsonLine(stdoutBuf);
-        filter.flush();
-        if (settled) return;
-
-        const fullRaw = finalText ?? rawText;
-        if ((code !== 0 && code !== null) || (cliError && !fullRaw.trim())) {
-          const detail = cliError || stderrText.trim() || `${cfg.provider} CLI exited with code ${code}`;
-          done(() => reject(classifyCliError(detail)));
-          return;
-        }
-
-        // If the CLI never streamed deltas (e.g. only emitted finalText), stream it now.
-        if (!rawText && fullRaw) {
-          const fallbackFilter = new CliTextFilter((d) => handlers.onText(d));
-          fallbackFilter.push(fullRaw);
-          fallbackFilter.flush();
-        }
-
-        const { text, toolCalls } = parseCliToolCalls(fullRaw, TOOL_NAMES, `${cfg.provider}_${Date.now().toString(36)}`);
-        const content: Anthropic.Beta.BetaContentBlock[] = [];
-        if (text) content.push({ type: 'text', text, citations: null } as Anthropic.Beta.BetaContentBlock);
-        for (const call of toolCalls) {
-          handlers.onTool(call.name);
-          content.push(call as unknown as Anthropic.Beta.BetaContentBlock);
-        }
-
-        done(() =>
-          resolve({
-            content,
-            stop_reason: toolCalls.length ? 'tool_use' : 'end_turn',
-            stop_details: null,
-            model: reportedModel,
-            usage,
-          }),
-        );
-      });
-    });
-  };
-}
-
 // ---- Environment resolution ----
 
 export interface ResolvedProvider {
@@ -570,8 +310,9 @@ export function resolveProviderFromEnv(
   defaults: { effort: Effort; maxTokens: number; fallbacks: boolean },
 ): ResolvedProvider {
   const rawProvider = env.COACH_PROVIDER?.trim().toLowerCase();
+  const openrouterKey = env.OPENROUTER_API_KEY?.trim();
   const openaiKey = env.OPENAI_API_KEY?.trim();
-  const openaiBase = env.OPENAI_BASE_URL?.trim() || 'https://api.openai.com/v1';
+  const openaiBase = env.OPENAI_BASE_URL?.trim();
   const anthropicKey = env.ANTHROPIC_API_KEY?.trim();
   const anthropicToken = env.ANTHROPIC_AUTH_TOKEN?.trim();
   const anthropicWorkspace = env.ANTHROPIC_WORKSPACE_ID?.trim();
@@ -584,40 +325,39 @@ export function resolveProviderFromEnv(
     provider = rawProvider as CoachProvider;
   } else if (rawProvider) {
     return {
-      provider: 'anthropic',
-      model: explicitModel || 'claude-opus-5-5',
-      note: `unknown COACH_PROVIDER="${rawProvider}" (use copilot, agy, codex, openai or anthropic)`,
+      provider: 'openrouter',
+      model: explicitModel || OPENROUTER_DEFAULT_MODEL,
+      note: `unknown COACH_PROVIDER="${rawProvider}" (use openrouter, openai or anthropic)`,
     };
+  } else if (openrouterKey || (openaiKey && openaiBase?.includes('openrouter.ai'))) {
+    provider = 'openrouter';
   } else if (openaiKey) {
     provider = 'openai';
   } else if (anthropicKey || anthropicToken) {
     provider = 'anthropic';
   } else {
     return {
-      provider: 'copilot',
-      model: explicitModel || 'default',
-      note: 'set COACH_PROVIDER=copilot|agy|codex, OPENAI_API_KEY, or ANTHROPIC_API_KEY',
+      provider: 'openrouter',
+      model: explicitModel || OPENROUTER_DEFAULT_MODEL,
+      note: 'set OPENROUTER_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY',
     };
   }
 
-  if (provider === 'copilot' || provider === 'agy' || provider === 'codex') {
-    const requestedBin = env.COACH_CLI_PATH?.trim() || provider;
-    const binary = resolveBinary(requestedBin, env.PATH);
-    if (!binary) {
-      return {
-        provider,
-        model: explicitModel || 'default',
-        note: `${provider} CLI not found on PATH (${requestedBin})`,
-      };
+  if (provider === 'openrouter') {
+    const apiKey = openrouterKey || openaiKey;
+    const model = explicitModel || OPENROUTER_DEFAULT_MODEL;
+    if (!apiKey) {
+      return { provider, model, note: 'set OPENROUTER_API_KEY' };
     }
     return {
       provider,
-      model: explicitModel || 'default',
-      runner: createCliRunner({
-        provider,
-        binary,
-        model: explicitModel || undefined,
-        effort: effortEnv && EFFORTS.includes(effortEnv) ? effortEnv : undefined,
+      model,
+      runner: createOpenAIRunner({
+        apiKey,
+        baseUrl: openaiBase || OPENROUTER_BASE_URL,
+        model,
+        maxTokens: defaults.maxTokens,
+        headers: { 'X-Title': 'Lapwing Coach' },
       }),
     };
   }
@@ -632,7 +372,7 @@ export function resolveProviderFromEnv(
       model,
       runner: createOpenAIRunner({
         apiKey: openaiKey,
-        baseUrl: openaiBase,
+        baseUrl: openaiBase || 'https://api.openai.com/v1',
         model,
         maxTokens: defaults.maxTokens,
       }),

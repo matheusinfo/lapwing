@@ -23,9 +23,7 @@ const en = {
   copyAnswer: 'Copy',
   copied: 'Copied',
 
-  provider_copilot: 'GitHub Copilot',
-  provider_agy: 'Antigravity',
-  provider_codex: 'Codex',
+  provider_openrouter: 'OpenRouter',
   provider_openai: 'OpenAI',
   provider_anthropic: 'Claude (Anthropic)',
   provider_default: 'the configured AI provider',
@@ -42,15 +40,15 @@ const en = {
   checking: 'Connecting to the coach…',
   unavailableTitle: 'The coach isn’t set up on this site',
   unavailableText:
-    'The coach needs Lapwing’s coach server configured with a provider (COACH_PROVIDER=copilot, agy, codex, openai or anthropic) in .env: see docs/features/coach.md.',
+    'The coach needs Lapwing’s coach server configured with a provider (COACH_PROVIDER=openrouter, openai or anthropic) in .env: see docs/features/coach.md.',
   notConfiguredText:
-    'The coach server is running, but the configured provider isn’t ready. Check COACH_PROVIDER and its credentials or CLI in .env and restart the server.',
+    'The coach server is running, but the configured provider isn’t ready. Check COACH_PROVIDER and its API key in .env and restart the server.',
   authTitle: 'Session expired',
   authText: 'Reload the page to sign in again and reconnect to the coach.',
   reload: 'Reload',
   retry: 'Try again',
 
-  err_auth: 'The AI provider refused authentication. Check the credentials or CLI login configured on the coach server.',
+  err_auth: 'The AI provider refused authentication. Check the API key configured on the coach server.',
   err_session: 'Your session expired. Reload the page to sign in again.',
   err_workspace:
     'This API key isn’t tied to a workspace. Put the workspace ID (wrkspc_…) in ANTHROPIC_WORKSPACE_ID in the server’s .env and restart it.',
@@ -94,9 +92,7 @@ const ptBR: Record<Key, string> = {
   copyAnswer: 'Copiar',
   copied: 'Copiado',
 
-  provider_copilot: 'GitHub Copilot',
-  provider_agy: 'Antigravity',
-  provider_codex: 'Codex',
+  provider_openrouter: 'OpenRouter',
   provider_openai: 'OpenAI',
   provider_anthropic: 'Claude (Anthropic)',
   provider_default: 'o provedor de IA configurado',
@@ -113,15 +109,15 @@ const ptBR: Record<Key, string> = {
   checking: 'Conectando ao treinador…',
   unavailableTitle: 'O treinador não está configurado neste site',
   unavailableText:
-    'O treinador precisa do servidor do treinador do Lapwing configurado com um provedor (COACH_PROVIDER=copilot, agy, codex, openai ou anthropic) no .env: veja docs/features/coach.md.',
+    'O treinador precisa do servidor do treinador do Lapwing configurado com um provedor (COACH_PROVIDER=openrouter, openai ou anthropic) no .env: veja docs/features/coach.md.',
   notConfiguredText:
-    'O servidor do treinador está no ar, mas o provedor configurado não está pronto. Confira COACH_PROVIDER e as credenciais ou CLI no .env e reinicie o servidor.',
+    'O servidor do treinador está no ar, mas o provedor configurado não está pronto. Confira COACH_PROVIDER e a chave de API no .env e reinicie o servidor.',
   authTitle: 'Sessão expirada',
   authText: 'Recarregue a página para entrar novamente e reconectar ao treinador.',
   reload: 'Recarregar',
   retry: 'Tentar de novo',
 
-  err_auth: 'O provedor de IA recusou a autenticação. Confira as credenciais ou o login do CLI configurado no servidor.',
+  err_auth: 'O provedor de IA recusou a autenticação. Confira a chave de API configurada no servidor.',
   err_session: 'Sua sessão expirou. Recarregue a página para entrar novamente.',
   err_workspace:
     'Esta chave de API não está presa a um workspace. Coloque o ID do workspace (wrkspc_…) em ANTHROPIC_WORKSPACE_ID no .env do servidor e reinicie-o.',

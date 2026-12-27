@@ -21,7 +21,7 @@ export interface CoachStatus {
   configured: boolean;
   /** The reverse proxy (e.g. Cloudflare Access) asked to sign in again. */
   auth?: boolean;
-  /** Active provider id (`copilot`, `agy`, `codex`, `openai`, `anthropic`). */
+  /** Active provider id (`openrouter`, `openai`, `anthropic`). */
   provider?: string;
   /** Configured model name (or `default`). */
   model?: string;

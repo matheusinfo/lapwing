@@ -1,17 +1,16 @@
 /**
  * Lapwing coach server: a small Node HTTP server that connects the Coach
- * screen to a configured AI provider so credentials and local CLIs never reach
- * the browser.
+ * screen to a configured AI API provider so API keys never reach the browser.
  *
  *   npm run coach            # development: reads .env, listens on 127.0.0.1:8001
  *   npm run build:coach      # bundles it into coach/dist/server.mjs (no node_modules needed)
  *   node coach/dist/server.mjs
  *
  * Environment:
- *   COACH_PROVIDER     copilot | agy | codex | openai | anthropic (auto-detects OPENAI_API_KEY / ANTHROPIC_API_KEY)
- *   COACH_CLI_PATH     optional custom path to the copilot / agy / codex executable
- *   OPENAI_API_KEY     API key for OpenAI-compatible HTTP endpoints (OpenAI, Gemini, OpenRouter, Ollama, etc.)
- *   OPENAI_BASE_URL    default https://api.openai.com/v1
+ *   COACH_PROVIDER     openrouter | openai | anthropic (auto-detects OPENROUTER_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY)
+ *   OPENROUTER_API_KEY API key for OpenRouter (https://openrouter.ai/keys, defaults to openrouter/free)
+ *   OPENAI_API_KEY     API key for OpenAI-compatible HTTP endpoints (OpenAI, Gemini, Groq, etc.)
+ *   OPENAI_BASE_URL    default https://api.openai.com/v1 (https://openrouter.ai/api/v1 for openrouter)
  *   ANTHROPIC_API_KEY  API key for Anthropic Messages API
  *   ANTHROPIC_AUTH_TOKEN  alternative to ANTHROPIC_API_KEY, sent as Bearer token
  *   ANTHROPIC_WORKSPACE_ID  workspace (wrkspc_…) for keys not scoped to one

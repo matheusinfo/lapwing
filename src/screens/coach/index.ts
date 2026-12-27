@@ -52,9 +52,7 @@ const TOOL_LABEL: Record<string, CoachKey> = {
 const toolLabel = (name: string) => (TOOL_LABEL[name] ? t(TOOL_LABEL[name]) : name);
 
 const PROVIDER_LABEL: Record<string, CoachKey> = {
-  copilot: 'provider_copilot',
-  agy: 'provider_agy',
-  codex: 'provider_codex',
+  openrouter: 'provider_openrouter',
   openai: 'provider_openai',
   anthropic: 'provider_anthropic',
 };
