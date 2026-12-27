@@ -35,6 +35,8 @@ const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   coach: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
   tool: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
 };
 const icon = (name: keyof typeof ICONS) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -49,7 +51,17 @@ const TOOL_LABEL: Record<string, CoachKey> = {
 };
 const toolLabel = (name: string) => (TOOL_LABEL[name] ? t(TOOL_LABEL[name]) : name);
 
-type Status = 'checking' | 'unavailable' | 'not_configured' | 'ready';
+const PROVIDER_LABEL: Record<string, CoachKey> = {
+  copilot: 'provider_copilot',
+  agy: 'provider_agy',
+  codex: 'provider_codex',
+  openai: 'provider_openai',
+  anthropic: 'provider_anthropic',
+};
+const providerLabel = (provider?: string) =>
+  provider && PROVIDER_LABEL[provider] ? t(PROVIDER_LABEL[provider]) : provider || t('provider_default');
+
+type Status = 'checking' | 'unavailable' | 'not_configured' | 'auth' | 'ready';
 
 /** What is shown under the question while the coach answers. */
 interface Live {
@@ -82,7 +94,7 @@ async function buildContext(signal: AbortSignal): Promise<string> {
 function errorText(err: unknown): string {
   if (err instanceof CoachError) {
     const key = `err_${err.code}` as CoachKey;
-    const known = ['auth', 'workspace', 'rate_limit', 'busy', 'overloaded', 'network', 'not_configured', 'too_large', 'bad_request'];
+    const known = ['auth', 'session', 'workspace', 'rate_limit', 'busy', 'overloaded', 'network', 'not_configured', 'too_large', 'bad_request'];
     return known.includes(err.code) ? t(key, { message: err.message }) : t('err_generic', { message: err.message });
   }
   return t('err_generic', { message: err instanceof Error ? err.message : String(err) });
@@ -94,14 +106,17 @@ const OUTCOME_NOTE: Partial<Record<TurnOutcome, CoachKey>> = {
   too_many_steps: 'tooManySteps',
 };
 
-/** Coach: a chat with Claude about the athlete's own training data. */
+/** Coach: a chat with the configured AI provider about the athlete's own training data. */
 export const mount: ScreenMount = (root) => {
   root.classList.add('cch-root');
   root.innerHTML = `
     <div class="cch-page">
       <header class="cch-header">
         <div class="cch-heading">
-          <h1 data-k="title"></h1>
+          <div class="cch-title-row">
+            <h1 data-k="title"></h1>
+            <span class="badge cch-meta" hidden></span>
+          </div>
           <p class="muted" data-k="subtitle"></p>
         </div>
         <button type="button" class="btn small" data-action="new">${icon('plus')}<span data-k="newChat"></span></button>
@@ -117,22 +132,41 @@ export const mount: ScreenMount = (root) => {
   const input = form.querySelector('textarea')!;
   const sendBtn = form.querySelector<HTMLButtonElement>('.cch-send')!;
   const newBtn = root.querySelector<HTMLButtonElement>('[data-action="new"]')!;
+  const metaBadge = root.querySelector<HTMLElement>('.cch-meta')!;
 
   let status: Status = 'checking';
+  let activeProvider: string | undefined;
+  let activeModel: string | undefined;
   let conversation = loadConversation();
   let live: Live | null = null;
   /** Error or note shown after the last bubble (not stored). */
   let notice: { text: string; kind: 'error' | 'note' } | null = null;
   let job: AbortController | null = null;
+  let statusCheck: AbortController | null = null;
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  let renderedTurns: Turn[] = [];
   let disposed = false;
   let frame = 0;
 
   // ---- Rendering ----
 
+  function renderMeta(): void {
+    if (status !== 'ready' || !activeProvider) {
+      metaBadge.hidden = true;
+      metaBadge.textContent = '';
+      return;
+    }
+    const name = providerLabel(activeProvider);
+    const showModel = activeModel && activeModel !== 'default' && activeModel !== activeProvider;
+    metaBadge.textContent = showModel ? `${name} · ${activeModel}` : name;
+    metaBadge.hidden = false;
+  }
+
   function translateStatic(): void {
     root.querySelectorAll<HTMLElement>('[data-k]').forEach((el) => (el.textContent = t(el.dataset.k as CoachKey)));
     input.placeholder = t('placeholder');
     newBtn.title = t('newChatTitle');
+    renderMeta();
   }
 
   const toolsHtml = (tools: string[]) =>
@@ -142,11 +176,14 @@ export const mount: ScreenMount = (root) => {
           .join('')}</div>`
       : '';
 
-  function bubble(turn: Turn): string {
+  function bubble(turn: Turn, idx: number): string {
     if (turn.role === 'user') return `<div class="cch-msg cch-user"><div class="cch-bubble">${esc(turn.text)}</div></div>`;
+    const copyBtn = turn.text
+      ? `<div class="cch-msg-actions"><button type="button" class="cch-copy" data-copy="${idx}">${icon('copy')}<span>${esc(t('copyAnswer'))}</span></button></div>`
+      : '';
     return `<div class="cch-msg cch-coach">
       <div class="cch-avatar">${icon('coach')}</div>
-      <div class="cch-bubble">${toolsHtml(turn.tools)}<div class="cch-md">${renderMarkdown(turn.text)}</div></div>
+      <div class="cch-bubble">${toolsHtml(turn.tools)}<div class="cch-md">${renderMarkdown(turn.text)}</div>${copyBtn}</div>
     </div>`;
   }
 
@@ -168,11 +205,18 @@ export const mount: ScreenMount = (root) => {
       <div class="cch-suggestions">
         ${SUGGESTIONS.map((k) => `<button type="button" class="cch-chip" data-suggest="${k}">${esc(t(k))}</button>`).join('')}
       </div>
-      <p class="muted cch-privacy">${esc(t('privacyNote'))}</p>
+      <p class="muted cch-privacy">${esc(t('privacyNote', { provider: providerLabel(activeProvider) }))}</p>
     </div>`;
   }
 
   function setupHtml(): string {
+    if (status === 'auth') {
+      return `<div class="card cch-setup">
+        <h2 class="card-title">${esc(t('authTitle'))}</h2>
+        <p>${esc(t('authText'))}</p>
+        <button type="button" class="btn primary" data-action="reload">${esc(t('reload'))}</button>
+      </div>`;
+    }
     const text = status === 'not_configured' ? t('notConfiguredText') : t('unavailableText');
     return `<div class="card cch-setup">
       <h2 class="card-title">${esc(t('unavailableTitle'))}</h2>
@@ -185,13 +229,15 @@ export const mount: ScreenMount = (root) => {
 
   function render(): void {
     const stick = nearBottom();
+    renderMeta();
     let html: string;
+    renderedTurns = [];
     if (status === 'checking') html = `<p class="muted cch-center">${esc(t('checking'))}</p>`;
     else if (status !== 'ready') html = setupHtml();
     else {
-      const turns = displayTurns(conversation?.messages ?? []);
-      if (!turns.length && !live) html = introHtml();
-      else html = turns.map(bubble).join('') + (live ? liveHtml(live) : '');
+      renderedTurns = displayTurns(conversation?.messages ?? []);
+      if (!renderedTurns.length && !live) html = introHtml();
+      else html = renderedTurns.map((turn, idx) => bubble(turn, idx)).join('') + (live ? liveHtml(live) : '');
     }
     if (notice) html += `<p class="cch-notice ${notice.kind === 'error' ? 'is-error' : ''}">${esc(notice.text)}</p>`;
     thread.innerHTML = html;
@@ -312,7 +358,7 @@ export const mount: ScreenMount = (root) => {
       input.value = text;
       autoGrow();
       notice = controller.signal.aborted ? { text: t('stopped'), kind: 'note' } : { text: errorText(err), kind: 'error' };
-      if (err instanceof CoachError && err.code === 'not_configured') void check();
+      if (err instanceof CoachError && (err.code === 'not_configured' || err.code === 'session')) void check();
     } finally {
       if (job === controller) job = null;
       live = null;
@@ -324,12 +370,41 @@ export const mount: ScreenMount = (root) => {
   }
 
   async function check(): Promise<void> {
+    statusCheck?.abort();
+    const ac = new AbortController();
+    statusCheck = ac;
     status = 'checking';
     render();
-    const s = await coachStatus();
-    if (disposed) return;
-    status = !s.available ? 'unavailable' : s.configured ? 'ready' : 'not_configured';
+    let s;
+    try {
+      s = await coachStatus(ac.signal);
+    } catch {
+      return;
+    }
+    if (disposed || statusCheck !== ac) return;
+    activeProvider = s.provider;
+    activeModel = s.model;
+    status = s.auth ? 'auth' : !s.available ? 'unavailable' : s.configured ? 'ready' : 'not_configured';
     render();
+  }
+
+  async function copyTurn(idx: number, btn: HTMLButtonElement): Promise<void> {
+    const turn = renderedTurns[idx];
+    if (!turn?.text || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(turn.text);
+      if (disposed) return;
+      btn.innerHTML = `${icon('check')}<span>${esc(t('copied'))}</span>`;
+      btn.classList.add('is-copied');
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => {
+        if (disposed || !btn.isConnected) return;
+        btn.innerHTML = `${icon('copy')}<span>${esc(t('copyAnswer'))}</span>`;
+        btn.classList.remove('is-copied');
+      }, 1800);
+    } catch {
+      // Clipboard blocked by browser policy.
+    }
   }
 
   // ---- Events ----
@@ -354,6 +429,15 @@ export const mount: ScreenMount = (root) => {
     const chip = target.closest<HTMLElement>('[data-suggest]');
     if (chip) {
       void ask(t(chip.dataset.suggest as CoachKey));
+      return;
+    }
+    const copyBtn = target.closest<HTMLButtonElement>('[data-copy]');
+    if (copyBtn) {
+      void copyTurn(Number(copyBtn.dataset.copy), copyBtn);
+      return;
+    }
+    if (target.closest('[data-action="reload"]')) {
+      location.reload();
       return;
     }
     if (target.closest('[data-action="retry"]')) void check();
@@ -386,6 +470,8 @@ export const mount: ScreenMount = (root) => {
   return () => {
     disposed = true;
     job?.abort();
+    statusCheck?.abort();
+    clearTimeout(copyTimer);
     cancelAnimationFrame(frame);
     stopLang();
     root.classList.remove('cch-root');

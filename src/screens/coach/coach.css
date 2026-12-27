@@ -23,8 +23,21 @@
   flex: 1;
   min-width: 0;
 }
+.cch-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
 .cch-heading h1 {
   font-size: 22px;
+}
+.cch-meta {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
 }
 .cch-heading p {
   margin: 2px 0 0;
@@ -90,6 +103,47 @@
   min-width: 0;
   padding: 2px 0 0;
   line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.cch-msg-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+.cch-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cch-copy:hover {
+  color: var(--ink);
+  background: var(--surface-alt);
+  border-color: var(--line);
+}
+.cch-copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cch-copy.is-copied {
+  color: var(--good-ink);
+  background: var(--good-soft);
+}
+.cch-copy svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .cch-tools {
@@ -364,6 +418,7 @@
 @media (max-width: 640px) {
   .cch-header {
     padding: 12px 14px 10px;
+    gap: 8px;
   }
   .cch-heading h1 {
     font-size: 19px;
@@ -386,5 +441,15 @@
   .cch-avatar {
     width: 26px;
     height: 26px;
+  }
+}
+
+@media (max-width: 400px) {
+  .cch-header {
+    padding: 10px 12px;
+  }
+  .cch-header .btn.small {
+    padding: 0 8px;
+    font-size: 12px;
   }
 }

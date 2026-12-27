@@ -17,8 +17,14 @@ export interface CoachReply {
 export interface CoachStatus {
   /** A coach server answered. */
   available: boolean;
-  /** It has an API key. */
+  /** The configured AI provider is ready. */
   configured: boolean;
+  /** The reverse proxy (e.g. Cloudflare Access) asked to sign in again. */
+  auth?: boolean;
+  /** Active provider id (`copilot`, `agy`, `codex`, `openai`, `anthropic`). */
+  provider?: string;
+  /** Configured model name (or `default`). */
+  model?: string;
 }
 
 export class CoachError extends Error {
@@ -33,13 +39,30 @@ export class CoachError extends Error {
 /** Relative to the page, so it also works when the app lives in a subfolder. */
 const url = (path: string) => `api/coach/${path}`;
 
+const isAuthRedirect = (res: Response): boolean =>
+  res.type === 'opaqueredirect' ||
+  res.status === 401 ||
+  res.status === 403 ||
+  (res.status >= 300 && res.status < 400);
+
 export async function coachStatus(signal?: AbortSignal): Promise<CoachStatus> {
   try {
-    const res = await fetch(url('status'), { signal, cache: 'no-store' });
+    const res = await fetch(url('status'), {
+      signal,
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'manual',
+    });
+    if (isAuthRedirect(res)) return { available: true, configured: false, auth: true };
     if (!res.ok) return { available: false, configured: false };
-    const body = (await res.json()) as { app?: string; configured?: boolean };
+    const body = (await res.json()) as { app?: string; configured?: boolean; provider?: string; model?: string };
     if (body.app !== 'lapwing-coach') return { available: false, configured: false };
-    return { available: true, configured: Boolean(body.configured) };
+    return {
+      available: true,
+      configured: Boolean(body.configured),
+      provider: typeof body.provider === 'string' ? body.provider : undefined,
+      model: typeof body.model === 'string' ? body.model : undefined,
+    };
   } catch (err) {
     if (signal?.aborted) throw err;
     return { available: false, configured: false };
@@ -74,11 +97,16 @@ export async function streamChat(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      credentials: 'same-origin',
+      redirect: 'manual',
       signal,
     });
   } catch (err) {
     if (signal?.aborted) throw err;
     throw new CoachError('network', String(err));
+  }
+  if (isAuthRedirect(res)) {
+    throw new CoachError('session', 'Sign-in required');
   }
   if (!res.ok || !res.body) {
     let code = res.status === 404 ? 'not_configured' : 'api';

@@ -33,7 +33,7 @@ beforeEach(() => {
   localStorage.clear();
   chat = [];
   requests.length = 0;
-  status = () => json({ app: 'lapwing-coach', configured: true, model: 'claude-opus-5-5' });
+  status = () => json({ app: 'lapwing-coach', configured: true, provider: 'copilot', model: 'default' });
   // jsdom has no layout: animation frames run right away.
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
     fn(0);
@@ -77,15 +77,32 @@ describe('Coach screen', () => {
   it('explains how to set it up when there is no coach server', async () => {
     status = () => new Response('<html>not found</html>', { status: 404 });
     const { root, unmount } = await screen();
-    expect(root.querySelector('.cch-setup')?.textContent).toContain('ANTHROPIC_API_KEY');
+    expect(root.querySelector('.cch-setup')?.textContent).toContain('COACH_PROVIDER');
     expect(root.querySelector('textarea')!.disabled).toBe(true);
     unmount();
   });
 
-  it('says when the server has no API key', async () => {
-    status = () => json({ app: 'lapwing-coach', configured: false });
+  it('says when the server provider is not configured', async () => {
+    status = () => json({ app: 'lapwing-coach', configured: false, provider: 'copilot' });
     const { root, unmount } = await screen();
-    expect(root.querySelector('.cch-setup')?.textContent).toContain('sem chave de API');
+    expect(root.querySelector('.cch-setup')?.textContent).toContain('COACH_PROVIDER');
+    unmount();
+  });
+
+  it('prompts to reload when the proxy session expired', async () => {
+    status = () => new Response('', { status: 401 });
+    const { root, unmount } = await screen();
+    expect(root.querySelector('.cch-setup')?.textContent).toContain('Sessão expirada');
+    expect(root.querySelector('[data-action="reload"]')).not.toBeNull();
+    expect(root.querySelector('textarea')!.disabled).toBe(true);
+    unmount();
+  });
+
+  it('shows the active provider badge and provider-specific privacy note', async () => {
+    status = () => json({ app: 'lapwing-coach', configured: true, provider: 'copilot', model: 'claude-sonnet-5.5' });
+    const { root, unmount } = await screen();
+    expect(root.querySelector('.cch-meta')?.textContent).toBe('GitHub Copilot · claude-sonnet-5.5');
+    expect(root.querySelector('.cch-privacy')?.textContent).toContain('GitHub Copilot');
     unmount();
   });
 
@@ -148,7 +165,7 @@ describe('Coach screen', () => {
     const { root, unmount } = await screen();
     ask(root, 'Qual meu pace de limiar?');
     await settle();
-    expect(root.querySelector('.cch-notice.is-error')?.textContent).toContain('chave de API foi recusada');
+    expect(root.querySelector('.cch-notice.is-error')?.textContent).toContain('recusou a autenticação');
     expect(root.querySelector('textarea')!.value).toBe('Qual meu pace de limiar?');
     expect(root.querySelectorAll('.cch-msg')).toHaveLength(0);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
@@ -166,12 +183,28 @@ describe('Coach screen', () => {
     await settle();
     expect(requests[1].context).toBe(requests[0].context);
     expect(requests[1].messages).toHaveLength(3);
-    expect([...root.querySelectorAll('.cch-msg')].map((m) => m.textContent?.trim())).toEqual([
+    expect([...root.querySelectorAll('.cch-msg')].map((m) => (m.querySelector('.cch-md') ?? m.querySelector('.cch-bubble'))?.textContent?.trim())).toEqual([
       'Primeira',
       'Um.',
       'Segunda',
       'Dois.',
     ]);
+    unmount();
+  });
+
+  it('copies a coach answer to the clipboard', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    chat.push(() => ndjson({ t: 'done', message: { content: [{ type: 'text', text: '**5:15/km** no limiar' }], stop_reason: 'end_turn' } }));
+    const { root, unmount } = await screen();
+    ask(root, 'Pace?');
+    await settle();
+    const copyBtn = root.querySelector<HTMLButtonElement>('.cch-copy')!;
+    expect(copyBtn).not.toBeNull();
+    copyBtn.click();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith('**5:15/km** no limiar');
+    expect(copyBtn.textContent).toContain('Copiado');
     unmount();
   });
 });
