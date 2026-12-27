@@ -1,6 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   buildParams,
@@ -13,7 +16,16 @@ import {
   type CoachStream,
   type StreamParams,
 } from '../coach/app';
-import { COACH_TOOLS } from '../coach/prompt';
+import { buildCliPrompt, CliTextFilter, parseCliToolCalls } from '../coach/cli-bridge';
+import { COACH_INSTRUCTIONS, COACH_TOOLS } from '../coach/prompt';
+import {
+  classifyCliError,
+  createCliRunner,
+  createOpenAIRunner,
+  ProviderError,
+  resolveProviderFromEnv,
+  toOpenAIMessages,
+} from '../coach/providers';
 
 const question = { role: 'user', content: 'Como foi minha semana?' };
 
@@ -138,6 +150,10 @@ describe('errorCode', () => {
     const noWorkspace = new Anthropic.BadRequestError(400, undefined, 'must include the anthropic-workspace-id header', headers);
     expect(errorCode(noWorkspace).code).toBe('workspace');
     expect(errorCode(new Anthropic.BadRequestError(400, undefined, 'bad tool', headers)).code).toBe('bad_request');
+    expect(errorCode(new ProviderError('auth', 'bad token'))).toEqual({ code: 'auth', message: 'bad token' });
+    expect(classifyCliError('Not logged in: 401 unauthorized').code).toBe('auth');
+    expect(classifyCliError('HTTP 429 quota exceeded').code).toBe('rate_limit');
+    expect(classifyCliError('ECONNREFUSED network down').code).toBe('network');
   });
 });
 
@@ -147,6 +163,7 @@ describe('coach HTTP server', () => {
     expect(await (await fetch(`${base}/api/coach/status`)).json()).toEqual({
       app: 'lapwing-coach',
       configured: false,
+      provider: 'anthropic',
       model: 'claude-opus-5-5',
     });
     expect(await (await fetch(`${base}/healthz`)).text()).toBe('ok\n');
@@ -206,5 +223,174 @@ describe('coach HTTP server', () => {
     const third = await post(base, { messages: [question] });
     expect(third.status).toBe(429);
     expect(await third.json()).toMatchObject({ code: 'busy' });
+  });
+});
+
+describe('CLI bridge', () => {
+  it('builds a transcript including tool calls, tool results and trims old turns on maxChars', () => {
+    const messages = [
+      { role: 'user', content: 'Primeira pergunta longa '.repeat(120) },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'Vou olhar.' },
+          { type: 'tool_use', id: 'tu_1', name: 'list_runs', input: { limit: 5 } },
+        ],
+      },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu_1', content: '3 runs found' }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'Sua semana foi boa.' }] },
+      { role: 'user', content: 'E os splits?' },
+    ] as Anthropic.Beta.BetaMessageParam[];
+    const full = buildCliPrompt({ messages, context: 'Today: 2026-11-15', lang: 'pt-BR' }, COACH_INSTRUCTIONS, COACH_TOOLS);
+    expect(full).toContain('Brazilian Portuguese (pt-BR)');
+    expect(full).toContain('[called tool list_runs with {"limit":5}]');
+    expect(full).toContain('[tool_result list_runs]\n3 runs found');
+    expect(full).toContain('E os splits?');
+
+    const trimmed = buildCliPrompt({ messages, context: 'Today: 2026-11-15', lang: 'pt-BR' }, COACH_INSTRUCTIONS, COACH_TOOLS, full.length - 500);
+    expect(trimmed).toContain('omitted to fit CLI prompt limit');
+    expect(trimmed).toContain('E os splits?');
+  });
+
+  it('extracts valid lapwing-tool blocks and leaves unknown tools untouched', () => {
+    const raw = [
+      'Vou conferir suas corridas.',
+      '```lapwing-tool',
+      '{"name":"list_runs","input":{"from":"2026-10-01"}}',
+      '```',
+      '```lapwing-tool',
+      '{"name":"shell_exec","input":{"cmd":"ls"}}',
+      '```',
+    ].join('\n');
+    const { text, toolCalls } = parseCliToolCalls(raw);
+    expect(toolCalls).toEqual([{ type: 'tool_use', id: 'cli_tool_1', name: 'list_runs', input: { from: '2026-10-01' } }]);
+    expect(text).toContain('Vou conferir suas corridas.');
+    expect(text).not.toContain('"list_runs"');
+    expect(text).toContain('shell_exec');
+  });
+
+  it('streams normal text while hiding split lapwing-tool fences', () => {
+    const out: string[] = [];
+    const filter = new CliTextFilter((d) => out.push(d));
+    const chunks = ['Oi! ', '``', '`lapw', 'ing-tool\n{"name":"list_runs"}\n`', '``\nFim.'];
+    for (const c of chunks) filter.push(c);
+    filter.flush();
+    expect(out.join('')).toBe('Oi! Fim.');
+  });
+});
+
+describe('OpenAI-compatible provider', () => {
+  it('converts conversation history and streams SSE text + tool calls', async () => {
+    const msgs = toOpenAIMessages({
+      messages: [
+        { role: 'user', content: 'Oi' },
+        { role: 'assistant', content: [{ type: 'tool_use', id: 'c1', name: 'list_runs', input: { limit: 3 } }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'ok' }] },
+      ] as Anthropic.Beta.BetaMessageParam[],
+      context: 'snap',
+      lang: 'en',
+    });
+    expect(msgs[0].role).toBe('system');
+    expect(msgs[2].tool_calls?.[0].function.name).toBe('list_runs');
+    expect(msgs[3]).toEqual({ role: 'tool', tool_call_id: 'c1', content: 'ok' });
+
+    const sse = [
+      'data: {"model":"gpt-test","choices":[{"delta":{"content":"Boa "}}]}',
+      'data: {"model":"gpt-test","choices":[{"delta":{"content":"semana!"}}]}',
+      'data: {"model":"gpt-test","choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"list_runs","arguments":"{\\"lim"}}]}}]}',
+      'data: {"model":"gpt-test","choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"it\\":5}"}}]},"finish_reason":"tool_calls"}]}',
+      'data: [DONE]',
+    ].join('\n');
+
+    const runner = createOpenAIRunner({
+      apiKey: 'k',
+      baseUrl: 'https://example.test/v1',
+      model: 'gpt-test',
+      maxTokens: 1000,
+      fetch: async () => new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+    });
+    const texts: string[] = [];
+    const tools: string[] = [];
+    const res = await runner(
+      { messages: [question] as never, context: 'snap', lang: 'pt-BR' },
+      { onText: (t) => texts.push(t), onTool: (n) => tools.push(n) },
+      new AbortController().signal,
+    );
+    expect(texts.join('')).toBe('Boa semana!');
+    expect(tools).toEqual(['list_runs']);
+    expect(res.stop_reason).toBe('tool_use');
+    expect(res.content).toEqual([
+      { type: 'text', text: 'Boa semana!', citations: null },
+      { type: 'tool_use', id: 'call_1', name: 'list_runs', input: { limit: 5 } },
+    ]);
+  });
+
+  it('maps HTTP errors to ProviderError codes', async () => {
+    const runner = createOpenAIRunner({
+      apiKey: 'bad',
+      baseUrl: 'https://example.test/v1',
+      model: 'gpt-test',
+      maxTokens: 100,
+      fetch: async () => new Response(JSON.stringify({ error: { message: 'bad key' } }), { status: 401 }),
+    });
+    await expect(
+      runner(
+        { messages: [question] as never, context: '', lang: 'pt-BR' },
+        { onText: () => {}, onTool: () => {} },
+        new AbortController().signal,
+      ),
+    ).rejects.toMatchObject({ code: 'auth', message: 'bad key' });
+  });
+});
+
+describe('CLI providers & env resolution', () => {
+  it('runs a copilot-style JSONL CLI with streaming text and tool extraction', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lapwing-cli-'));
+    try {
+      const bin = join(dir, 'fake-copilot');
+      writeFileSync(
+        bin,
+        `#!/usr/bin/env node
+const lines = [
+  JSON.stringify({ type: 'assistant.message_delta', data: { deltaContent: 'Vou ' } }),
+  JSON.stringify({ type: 'assistant.message_delta', data: { deltaContent: 'olhar.\\n\`\`\`lapwing-tool\\n{"name":"list_runs","input":{"limit":2}}\\n\`\`\`' } }),
+  JSON.stringify({ type: 'assistant.message', data: { model: 'fake-sonnet', content: 'Vou olhar.\\n\`\`\`lapwing-tool\\n{"name":"list_runs","input":{"limit":2}}\\n\`\`\`' } }),
+  JSON.stringify({ type: 'result', exitCode: 0, usage: { premiumRequests: 1 } }),
+];
+for (const l of lines) console.log(l);
+`,
+      );
+      chmodSync(bin, 0o755);
+
+      const runner = createCliRunner({ provider: 'copilot', binary: bin, cwd: dir });
+      const texts: string[] = [];
+      const tools: string[] = [];
+      const res = await runner(
+        { messages: [question] as never, context: 'snap', lang: 'pt-BR' },
+        { onText: (t) => texts.push(t), onTool: (n) => tools.push(n) },
+        new AbortController().signal,
+      );
+      expect(texts.join('').trim()).toBe('Vou olhar.');
+      expect(tools).toEqual(['list_runs']);
+      expect(res.model).toBe('fake-sonnet');
+      expect(res.stop_reason).toBe('tool_use');
+      expect(res.content[1]).toMatchObject({ type: 'tool_use', name: 'list_runs', input: { limit: 2 } });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves provider cleanly from environment variables', () => {
+    const defaults = { effort: 'medium' as const, maxTokens: 4000, fallbacks: true };
+    expect(resolveProviderFromEnv({ OPENAI_API_KEY: 'sk-test' }, defaults)).toMatchObject({
+      provider: 'openai',
+      model: 'gpt-4.1-mini',
+      runner: expect.any(Function),
+    });
+    const missing = resolveProviderFromEnv({ COACH_PROVIDER: 'copilot', COACH_CLI_PATH: '/no/such/binary' }, defaults);
+    expect(missing.provider).toBe('copilot');
+    expect(missing.runner).toBeUndefined();
+    expect(missing.note).toContain('not found');
+    expect(resolveProviderFromEnv({}, defaults).runner).toBeUndefined();
   });
 });

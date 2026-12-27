@@ -17,6 +17,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { COACH_INSTRUCTIONS, COACH_TOOLS } from './prompt';
+import { ProviderError, type CoachProvider } from './providers';
 
 export const PREFIX = '/api/coach';
 export const APP = 'lapwing-coach';
@@ -31,9 +32,33 @@ export interface CoachStream {
   finalMessage(): Promise<Anthropic.Beta.BetaMessage>;
 }
 
+/** Result of one assistant turn (normalized across all providers). */
+export interface CoachTurnResult {
+  content: Anthropic.Beta.BetaContentBlock[];
+  stop_reason: Anthropic.Beta.BetaStopReason | null;
+  stop_details?: unknown;
+  model: string;
+  usage: unknown;
+}
+
+export interface CoachRunHandlers {
+  onText: (delta: string) => void;
+  onTool: (name: string) => void;
+}
+
+/** Provider-agnostic turn executor. */
+export type CoachRunner = (
+  req: ChatRequest,
+  handlers: CoachRunHandlers,
+  signal: AbortSignal,
+) => Promise<CoachTurnResult>;
+
 export interface CoachConfig {
-  /** Starts one streamed request; undefined when no API key is configured. */
+  /** Provider-agnostic turn runner; preferred over `startStream`. */
+  runner?: CoachRunner;
+  /** Legacy Anthropic stream hook (kept for tests and direct callers). */
   startStream?: (params: StreamParams, signal: AbortSignal) => CoachStream;
+  provider?: CoachProvider;
   model: string;
   effort: Effort;
   maxTokens: number;
@@ -46,7 +71,8 @@ export interface CoachConfig {
   maxBodyBytes: number;
 }
 
-export const DEFAULT_CONFIG: Omit<CoachConfig, 'startStream'> = {
+export const DEFAULT_CONFIG: Omit<CoachConfig, 'startStream' | 'runner'> = {
+  provider: 'anthropic',
   model: 'claude-opus-5-5',
   effort: 'medium',
   maxTokens: 64000,
@@ -135,8 +161,9 @@ export function buildParams(req: ChatRequest, config: CoachConfig): StreamParams
   };
 }
 
-/** Maps an SDK error to a short code the app translates. */
+/** Maps a provider or SDK error to a short code the app translates. */
 export function errorCode(err: unknown): { code: string; message: string } {
+  if (err instanceof ProviderError) return { code: err.code, message: err.message };
   const message = err instanceof Error ? err.message : String(err);
   if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
     return { code: 'auth', message };
@@ -193,9 +220,34 @@ export function createCoachHandler(config: CoachConfig, now: () => number = Date
     recent.push(t);
   }
 
+  const configured = Boolean(config.runner || config.startStream);
+
+  async function runProvider(
+    body: ChatRequest,
+    handlers: CoachRunHandlers,
+    signal: AbortSignal,
+  ): Promise<CoachTurnResult> {
+    if (config.runner) return config.runner(body, handlers, signal);
+    const stream = config.startStream!(buildParams(body, config), signal);
+    stream.on('text', (text) => handlers.onText(text));
+    stream.on('streamEvent', (event) => {
+      if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
+        handlers.onTool(event.content_block.name);
+      }
+    });
+    const message = await stream.finalMessage();
+    return {
+      content: message.content,
+      stop_reason: message.stop_reason,
+      stop_details: message.stop_details ?? null,
+      model: message.model,
+      usage: message.usage,
+    };
+  }
+
   async function chat(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!config.startStream) {
-      throw new RequestError(503, 'not_configured', 'The coach has no API key (ANTHROPIC_API_KEY).');
+    if (!configured) {
+      throw new RequestError(503, 'not_configured', 'The coach provider is not configured on this server.');
     }
     const body = parseChatRequest(await readJson(req, config.maxBodyBytes));
     admit();
@@ -217,14 +269,14 @@ export function createCoachHandler(config: CoachConfig, now: () => number = Date
     };
 
     try {
-      const stream = config.startStream(buildParams(body, config), abort.signal);
-      stream.on('text', (text) => send({ t: 'text', text }));
-      stream.on('streamEvent', (event) => {
-        if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
-          send({ t: 'tool', name: event.content_block.name });
-        }
-      });
-      const message = await stream.finalMessage();
+      const message = await runProvider(
+        body,
+        {
+          onText: (text) => send({ t: 'text', text }),
+          onTool: (name) => send({ t: 'tool', name }),
+        },
+        abort.signal,
+      );
       send({
         t: 'done',
         message: {
@@ -253,7 +305,12 @@ export function createCoachHandler(config: CoachConfig, now: () => number = Date
         res.writeHead(200, { 'Content-Type': 'text/plain' });
         res.end('ok\n');
       } else if (req.method === 'GET' && path === `${PREFIX}/status`) {
-        sendJson(res, 200, { app: APP, configured: Boolean(config.startStream), model: config.model });
+        sendJson(res, 200, {
+          app: APP,
+          configured,
+          provider: config.provider ?? 'anthropic',
+          model: config.model,
+        });
       } else if (path === `${PREFIX}/chat`) {
         if (req.method !== 'POST') throw new RequestError(405, 'method', 'Use POST.');
         await chat(req, res);

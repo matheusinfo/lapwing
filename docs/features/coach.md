@@ -2,7 +2,7 @@
 # Treinador — converse sobre seus treinos
 
 > **Árvore:** [docs](../README.md) › [features](README.md) › coach
-> **Resumo:** Um chat com o Claude (Anthropic) que lê suas corridas, seu plano, suas metas e suas zonas para responder dúvidas, avaliar treinos e simular provas. Precisa do servidor do treinador com uma chave de API.
+> **Resumo:** Um chat com um treinador de corrida (via GitHub Copilot CLI, Antigravity CLI, Codex CLI, API compatível com OpenAI ou Claude/Anthropic) que lê suas corridas, seu plano, suas metas e suas zonas para responder dúvidas, avaliar treinos e simular provas. Precisa do servidor do treinador configurado.
 > **Tela:** `#/coach` · **Código:** `src/screens/coach/`, `coach/` (servidor), `scripts/build-coach.mjs`
 
 ## Para que serve
@@ -52,22 +52,30 @@ Ligou a rota ao treino da prova (ou a outro treino) em **Treinos**? Então basta
 
   Os nomes e entradas das ferramentas em `coach/prompt.ts` precisam bater com `tools.ts`. As ferramentas de rota movem antes o rascunho de versões antigas para as rotas salvas, como a tela **Rotas** faz.
 - **Onde fica a conversa.** Só neste navegador (`localStorage`, chave `lapwing-coach:conversation`). Ela não entra no backup nem na sincronização entre aparelhos.
-- **Modelo.** Claude Opus 5.5, com raciocínio adaptativo e esforço médio. Se o modelo recusar uma pergunta por política de segurança, a API tenta outro modelo automaticamente.
+- **Provedores suportados.** O servidor do treinador aceita CLIs locais já autenticados (`copilot`, `agy`, `codex`), qualquer API HTTP compatível com OpenAI (`openai`) ou a API da Anthropic (`anthropic`). O provedor ativo aparece no topo da tela.
 - **Limites.** Até 20 perguntas por minuto (todas as abas e aparelhos juntos) e 3 respostas ao mesmo tempo. Conversas muito longas podem passar do limite: comece uma **Nova conversa**.
 - **Saúde.** O treinador não é médico. Para dor que não passa, dor no peito, tontura ou lesão, ele orienta procurar um profissional.
 
 ## Privacidade
 
-Cada pergunta envia ao **Claude (Anthropic)**, pelo servidor do treinador do próprio site, o resumo dos seus treinos (inclusive o nome e a distância das rotas ligadas aos treinos do plano), a conversa e o resultado das consultas (nomes, datas, distâncias, paces, FC e anotações das corridas consultadas, e os nomes, distâncias e altimetria das rotas consultadas). Nada disso é enviado enquanto você não usa o Treinador. Ver [Privacidade](../privacy.md).
+Cada pergunta envia ao **provedor de IA configurado no servidor** (`copilot`, `agy`, `codex`, `openai` ou `anthropic`), pelo servidor do treinador do próprio site, o resumo dos seus treinos (inclusive o nome e a distância das rotas ligadas aos treinos do plano), a conversa e o resultado das consultas (nomes, datas, distâncias, paces, FC e anotações das corridas consultadas, e os nomes, distâncias e altimetria das rotas consultadas). Nada disso é enviado enquanto você não usa o Treinador. Ver [Privacidade](../privacy.md).
 
 ## Para quem publica o app
 
-O treinador precisa do **servidor do treinador** (`coach/`), um pequeno servidor Node que guarda a chave da API da Anthropic. O navegador nunca vê a chave: ele fala só com `/api/coach/` do próprio site.
+O treinador precisa do **servidor do treinador** (`coach/`), um pequeno servidor Node que conversa com o provedor de IA escolhido sem expor chaves nem CLIs locais ao navegador. O navegador fala só com `/api/coach/` do próprio site.
 
-### Chave de API
+### Configurar o provedor
 
-1. Crie uma chave em [platform.claude.com](https://platform.claude.com/) (**API keys**).
-2. Copie `.env.example` para `.env` na raiz do projeto e preencha `ANTHROPIC_API_KEY=`. O `.env` está no `.gitignore` e nunca vai para o repositório.
+Copie `.env.example` para `.env` na raiz do projeto (o `.env` está no `.gitignore` e nunca vai para o repositório) e escolha um provedor:
+
+- **CLIs locais (sem chave de API extra, usando seu login local):**
+  - `COACH_PROVIDER=copilot` — usa o GitHub Copilot CLI (`copilot`, com streaming e suporte às ferramentas do Lapwing).
+  - `COACH_PROVIDER=agy` — usa o Antigravity CLI (`agy`).
+  - `COACH_PROVIDER=codex` — usa o OpenAI Codex CLI (`codex`).
+- **API compatível com OpenAI (funciona também em containers/Docker e na Echo):**
+  - `COACH_PROVIDER=openai`, `OPENAI_API_KEY=…` e opcionalmente `OPENAI_BASE_URL=…` (OpenAI, endpoint OpenAI do Gemini, OpenRouter, Ollama, etc.).
+- **Anthropic (Claude):**
+  - `COACH_PROVIDER=anthropic` e `ANTHROPIC_API_KEY=…` (opcionalmente `ANTHROPIC_WORKSPACE_ID=…`).
 
 ### Rodar
 
@@ -101,31 +109,35 @@ location /api/coach/ {
 
 | Variável | Padrão | O que faz |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | — | Chave da API. Sem ela, a tela mostra que o treinador não está configurado |
-| `ANTHROPIC_AUTH_TOKEN` | — | Alternativa à chave, enviada como `Authorization: Bearer` |
-| `ANTHROPIC_WORKSPACE_ID` | — | ID do workspace (`wrkspc_…`). Obrigatório para chaves que não pertencem a um workspace, como as chaves de usuário (`sk-ant-usr-…`); sem ele a API responde “not scoped to a workspace” |
-| `COACH_MODEL` | `claude-opus-5-5` | Modelo |
+| `COACH_PROVIDER` | automático | `copilot`, `agy`, `codex`, `openai` ou `anthropic` (sem ela, detecta `OPENAI_API_KEY` e depois `ANTHROPIC_API_KEY`) |
+| `COACH_CLI_PATH` | nome do provedor | Caminho explícito do executável `copilot`, `agy` ou `codex` |
+| `OPENAI_API_KEY` | — | Chave da API para o provedor `openai` |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Endpoint compatível com Chat Completions |
+| `ANTHROPIC_API_KEY` | — | Chave da API para o provedor `anthropic` |
+| `ANTHROPIC_AUTH_TOKEN` | — | Alternativa à chave da Anthropic, enviada como `Authorization: Bearer` |
+| `ANTHROPIC_WORKSPACE_ID` | — | ID do workspace (`wrkspc_…`) para chaves de usuário da Anthropic (`sk-ant-usr-…`) |
+| `COACH_MODEL` | padrão do provedor | Modelo (para `copilot`/`agy`/`codex`, deixar vazio usa o padrão do CLI; `gpt-4.1-mini` no `openai`; `claude-opus-5-5` no `anthropic`) |
 | `COACH_EFFORT` | `medium` | Esforço do raciocínio: `low`, `medium`, `high`, `xhigh` ou `max` |
 | `COACH_MAX_TOKENS` | `64000` | Tamanho máximo de cada resposta |
 | `COACH_RATE_PER_MIN` | `20` | Perguntas por minuto aceitas |
-| `COACH_FALLBACKS` | ligado | `off` desliga o modelo reserva em caso de recusa |
+| `COACH_FALLBACKS` | ligado | `off` desliga o modelo reserva da Anthropic em caso de recusa |
 | `COACH_HOST` / `COACH_PORT` | `127.0.0.1` / `8001` | Endereço do servidor (`0.0.0.0` na imagem Docker) |
 
 ### API
 
 | Endpoint | O que faz |
 |---|---|
-| `GET /api/coach/status` | `{ app: "lapwing-coach", configured, model }`; o app usa para saber se há treinador |
+| `GET /api/coach/status` | `{ app: "lapwing-coach", configured, provider, model }`; o app usa para saber se há treinador e qual provedor está ativo |
 | `POST /api/coach/chat` | `{ messages, context, lang }` → linhas NDJSON: `{t:"text"}` (trecho da resposta), `{t:"tool"}` (consulta iniciada), `{t:"done", message}` (mensagem final) ou `{t:"error", code}` |
 | `GET /healthz` | Verificação de saúde |
 
-O navegador guarda a conversa e roda as consultas (`src/screens/coach/tools.ts`); o servidor fixa o modelo, as instruções e as ferramentas (`coach/prompt.ts`), aplica os limites e repassa a resposta em streaming (`coach/app.ts`). As instruções e o resumo ficam em cache na API durante a conversa, o que barateia as perguntas seguintes.
+O navegador guarda a conversa e roda as consultas (`src/screens/coach/tools.ts`); o servidor fixa as instruções e as ferramentas (`coach/prompt.ts`), aplica os limites e repassa a resposta em streaming (`coach/app.ts` e `coach/providers.ts`).
 
 ## Perguntas comuns
 
-**A tela diz que o treinador não está configurado.** O site não tem o servidor do treinador, ou ele está sem `ANTHROPIC_API_KEY`. Veja [Para quem publica o app](#para-quem-publica-o-app).
+**A tela diz que o treinador não está configurado.** O site não tem o servidor do treinador, ou o provedor escolhido em `COACH_PROVIDER` não tem credenciais/CLI disponíveis no ambiente. Veja [Para quem publica o app](#para-quem-publica-o-app).
 
-**“A chave de API foi recusada.”** Confira a chave no `.env` do servidor e reinicie-o.
+**“O provedor de IA recusou a autenticação.”** Confira as credenciais no `.env` (ou o login local do CLI `copilot`/`agy`/`codex`) e reinicie o servidor.
 
 **“Esta chave de API não está presa a um workspace.”** Chaves de usuário (`sk-ant-usr-…`) agem em nome da pessoa e não de um workspace, então cada pedido precisa dizer qual workspace usar. Copie o ID (`wrkspc_…`) na página **Workspaces** do Console e coloque em `ANTHROPIC_WORKSPACE_ID` no `.env`. Outra saída é criar uma chave dentro de um workspace.
 
